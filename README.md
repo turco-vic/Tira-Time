@@ -1,0 +1,161 @@
+# Tira Time
+
+App web, feito primeiro para o celular, que sorteia times equilibrados para a pelada.
+
+![Tela de Times](docs/screenshot.png)
+
+## O problema
+
+Tirar time na pelada quase sempre termina em time desequilibrado e discussão. Quem escolhe puxa para um lado, e o sorteio puro ignora quem joga onde e quem joga mais.
+
+O Tira Time usa as notas e as posições dos jogadores para montar times de força parecida.
+
+## Funcionalidades
+
+- Notas de 1 a 10 por atributo, como velocidade, passe e defesa
+- Posição principal e posições secundárias para cada jogador
+- Sorteio equilibrado por posição, com opção de sorteio aleatório
+- Regra de goleiro: joga no gol quem tem a posição como principal, depois como secundária; sem ninguém, o time faz rodízio
+- Campo, society e quadra, com número variável de jogadores por time
+- Troca de jogadores por toque depois do sorteio
+- Três visualizações dos times: campo, lista e empilhados
+- Link público do jogo, sem notas nem overalls
+- Texto pronto para enviar no WhatsApp
+
+Só quem organiza precisa de conta.
+
+## Como o sorteio funciona
+
+**Overall por posição.** Cada posição dá um peso a cada atributo. O overall é a média ponderada das notas, multiplicada por 9,9 para chegar a no máximo 99. O mesmo jogador tem overalls diferentes em posições diferentes.
+
+Exemplo de zagueiro:
+
+| Atributo | Nota | Peso |
+|---|---|---|
+| Defesa | 8 | 45% |
+| Força | 9 | 35% |
+| Velocidade | 5 | 10% |
+| Passe | 6 | 10% |
+
+A média ponderada é 7,85, e o overall é 78.
+
+**Otimização por trocas.** O sorteio define os goleiros, distribui os demais ao acaso e testa milhares de trocas. Cada divisão recebe um custo, que sobe quando:
+
+- a força média dos times fica diferente;
+- alguém joga fora das suas posições.
+
+Trocas que baixam o custo são aceitas. Algumas que pioram também são, no começo, para a busca não parar na primeira solução razoável (têmpera simulada). O processo se repete 40 vezes, e o app escolhe ao acaso entre os melhores resultados, para os times não saírem sempre iguais.
+
+Quem está no gol por rodízio não conta na força do time. Se um time tem um jogador a mais, o sorteio busca para ele uma média um pouco menor.
+
+O código está em [src/domain/draw/draw.ts](src/domain/draw/draw.ts).
+
+## Arquitetura multiesporte
+
+Cada esporte é um conjunto de dados: atributos, posições, pesos, tipos de campo e formações. O sorteio e as telas leem essa configuração e não conhecem nenhum esporte específico.
+
+Trecho resumido de [server/db/seed/football.ts](server/db/seed/football.ts):
+
+```ts
+export const football = {
+  id: "futebol",
+  name: "Futebol",
+  config: {
+    attributes: [
+      { id: "def", name: "Defesa", abbr: "DEF" },
+      // ...
+    ],
+    positions: [
+      {
+        id: "zag",
+        name: "Zagueiro",
+        abbr: "ZAG",
+        areaId: "defesa",
+        weights: { def: 45, for: 35, vel: 10, pas: 10 },
+      },
+      // ...
+    ],
+    fieldTypes: [/* campo, society e quadra */],
+    formations,
+    rotatingPositionId: "gol",
+  },
+};
+```
+
+O seed valida a configuração e a grava no banco. Se não houver formação cadastrada para um número de jogadores, o app gera uma a partir da mais próxima.
+
+## Stack
+
+- **Front-end:** React, Vite, TypeScript, React Router e CSS Modules
+- **API:** Hono, em uma função serverless na Vercel
+- **Banco:** Neon (Postgres) com Drizzle
+- **Login:** Better Auth com Google
+
+## Como rodar localmente
+
+Requisitos:
+
+- Node.js 22.22 ou uma versão LTS mais nova
+- Um banco Postgres no [Neon](https://neon.tech)
+- Um cliente OAuth do Google, com `http://localhost:5173/api/auth/callback/google` como URI de redirecionamento
+
+Instale as dependências:
+
+```bash
+git clone https://github.com/turco-vic/Tira-Time.git
+cd Tira-Time
+npm install
+```
+
+Copie `.env.example` para `.env.local` e preencha as variáveis:
+
+```bash
+cp .env.example .env.local
+```
+
+Crie as tabelas e grave os esportes:
+
+```bash
+npm run db:migrate
+npm run db:seed
+```
+
+Suba a API e o front, cada um em um terminal:
+
+```bash
+npm run dev:api
+npm run dev
+```
+
+O app abre em `http://localhost:5173`.
+
+Para rodar os testes, que usam um Postgres em memória e não precisam do `.env.local`:
+
+```bash
+npm test
+```
+
+## Estrutura de pastas
+
+```
+api/              entrada da função serverless
+server/           API: rotas, login e acesso ao banco
+  db/             schema, migrações e seed dos esportes
+src/
+  app/            navegação e proteção de rotas
+  data/           acesso à API
+  domain/         sorteio, overall e formações, sem dependência de tela
+  features/       telas
+  ui/             componentes compartilhados
+tests/            testes do domínio e da API
+```
+
+## Roadmap
+
+- **v1.1:** placar e gols
+- **v2:** convite e conta para os jogadores
+- **v3:** vôlei e editor de esportes
+
+## Autor
+
+Enzo Turcovic: [GitHub](https://github.com/turco-vic) e [LinkedIn](https://linkedin.com/in/enzoturcovic)
