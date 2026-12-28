@@ -1,0 +1,202 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { nanoid } from "nanoid";
+import { z } from "zod";
+import { draw } from "../../src/domain/draw/draw.js";
+import { chooseFormation } from "../../src/domain/formations.js";
+import { isValidResult, refreshRotating } from "../../src/domain/swap.js";
+import type { Formation, RatedPlayer, SportConfig } from "../../src/domain/types.js";
+import type { CurrentGroup, Deps, GroupEnv } from "../context.js";
+import { gamePlayers, games, players, playerSportProfiles } from "../db/schema.js";
+import { fail, readBody, uuidParam } from "../http.js";
+import { playerColumns } from "./players.js";
+
+const MIN_PER_TEAM = 2;
+
+const gameBody = (config: SportConfig) =>
+  z.strictObject({
+    startsAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
+    location: z.string().trim().max(120).nullable().transform((v) => v || null),
+    fieldTypeId: z.enum(config.fieldTypes.map((f) => f.id)),
+    playersPerTeam: z.int().min(1).max(50),
+    /** Sem ela, vale a primeira formação do número escolhido. */
+    formationId: z.string().optional(),
+    teamCount: z.int().min(2).max(8),
+    drawMode: z.enum(["balanced", "random"]),
+    playerIds: z.array(z.guid()).max(200).transform((ids) => [...new Set(ids)]),
+  });
+
+const resultBody = z.strictObject({
+  teams: z.array(z.object({ lineup: z.record(z.string(), z.guid().nullable()) })),
+  reserves: z.array(z.guid()),
+});
+
+const summary = {
+  id: games.id,
+  startsAt: games.startsAt,
+  location: games.location,
+  fieldTypeId: games.fieldTypeId,
+  playersPerTeam: games.playersPerTeam,
+  formation: games.formation,
+  teamCount: games.teamCount,
+  drawMode: games.drawMode,
+  publicSlug: games.publicSlug,
+};
+
+const sameIds = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+export function gameRoutes({ db, atomic }: Deps) {
+  const inGroup = (group: CurrentGroup, gameId: string) => and(eq(games.id, gameId), eq(games.groupId, group.id));
+
+  async function loadGame(group: CurrentGroup, gameId: string) {
+    const [game] = await db.select({ ...summary, drawResult: games.drawResult }).from(games).where(inGroup(group, gameId));
+    if (!game) throw fail(404, "Jogo não encontrado");
+    // Inclui arquivados: quem já estava no jogo continua nele.
+    const present: RatedPlayer[] = await db
+      .select(playerColumns)
+      .from(gamePlayers)
+      .innerJoin(players, eq(players.id, gamePlayers.playerId))
+      .innerJoin(
+        playerSportProfiles,
+        and(eq(playerSportProfiles.playerId, players.id), eq(playerSportProfiles.sportId, group.sportId)),
+      )
+      .where(eq(gamePlayers.gameId, gameId))
+      .orderBy(asc(players.name));
+    return { ...game, players: present };
+  }
+
+  /** Impede marcar presença de jogador de outro grupo ou arquivado. */
+  async function checkPlayers(group: CurrentGroup, ids: string[]) {
+    if (!ids.length) return;
+    const found = await db
+      .select({ id: players.id })
+      .from(players)
+      .where(and(inArray(players.id, ids), eq(players.groupId, group.id), isNull(players.archivedAt)));
+    if (found.length !== ids.length) throw fail(400, "Jogador inexistente neste grupo");
+  }
+
+  const attendance = (gameId: string, ids: string[]) =>
+    ids.length ? [db.insert(gamePlayers).values(ids.map((playerId) => ({ gameId, playerId })))] : [];
+
+  function formationFor(config: SportConfig, fieldTypeId: string, playersPerTeam: number, formationId?: string): Formation {
+    const field = config.fieldTypes.find((f) => f.id === fieldTypeId);
+    if (!field || playersPerTeam < field.minPlayers || playersPerTeam > field.maxPlayers) {
+      throw fail(400, "Número de jogadores inválido para este campo");
+    }
+    const formation = chooseFormation(config, fieldTypeId, playersPerTeam, formationId);
+    if (!formation) throw fail(400, "Formação não serve para este número de jogadores");
+    return formation;
+  }
+
+  return new Hono<GroupEnv>()
+    .get("/", async (c) =>
+      c.json(
+        await db
+          .select({
+            ...summary,
+            playerCount: count(gamePlayers.playerId),
+            drawn: sql<boolean>`${games.drawResult} is not null`,
+          })
+          .from(games)
+          .leftJoin(gamePlayers, eq(gamePlayers.gameId, games.id))
+          .where(eq(games.groupId, c.var.group.id))
+          .groupBy(games.id)
+          .orderBy(desc(games.startsAt)),
+      ),
+    )
+    .post("/", async (c) => {
+      const { group } = c.var;
+      const { playerIds, formationId, ...values } = await readBody(c, gameBody(group.sportConfig));
+      const formation = formationFor(group.sportConfig, values.fieldTypeId, values.playersPerTeam, formationId);
+      await checkPlayers(group, playerIds);
+      const id = randomUUID();
+      await atomic([
+        db.insert(games).values({ id, groupId: group.id, publicSlug: nanoid(16), formation, ...values }),
+        ...attendance(id, playerIds),
+      ]);
+      return c.json(await loadGame(group, id), 201);
+    })
+    .get("/:gameId", async (c) => c.json(await loadGame(c.var.group, uuidParam(c, "gameId"))))
+    .patch("/:gameId", async (c) => {
+      const { group } = c.var;
+      const { playerIds, discardDraw, formationId, ...values } = await readBody(
+        c,
+        gameBody(group.sportConfig).extend({ discardDraw: z.boolean() }).partial(),
+      );
+      const current = await loadGame(group, uuidParam(c, "gameId"));
+      const currentIds = current.players.map((p) => p.id);
+      const playersChanged = playerIds !== undefined && !sameIds(playerIds, currentIds);
+      if (playersChanged) await checkPlayers(group, playerIds.filter((id) => !currentIds.includes(id)));
+
+      const fieldTypeId = values.fieldTypeId ?? current.fieldTypeId;
+      const playersPerTeam = values.playersPerTeam ?? current.playersPerTeam;
+      const sameSize = fieldTypeId === current.fieldTypeId && playersPerTeam === current.playersPerTeam;
+      const keepsFormation = sameSize && (formationId ?? current.formation.id) === current.formation.id;
+      const formation = keepsFormation
+        ? current.formation
+        : formationFor(group.sportConfig, fieldTypeId, playersPerTeam, formationId);
+
+      // Mudou quem joga ou o formato: o sorteio antigo não vale mais.
+      const outdated =
+        playersChanged ||
+        !keepsFormation ||
+        (values.teamCount ?? current.teamCount) !== current.teamCount;
+      if (outdated && current.drawResult && !discardDraw) throw fail(409, "Isso apaga o sorteio atual");
+      await atomic([
+        db
+          .update(games)
+          .set({ ...values, formation, updatedAt: new Date(), ...(outdated ? { drawResult: null } : {}) })
+          .where(inGroup(group, current.id)),
+        ...(playersChanged
+          ? [db.delete(gamePlayers).where(eq(gamePlayers.gameId, current.id)), ...attendance(current.id, playerIds)]
+          : []),
+      ]);
+      return c.json(await loadGame(group, current.id));
+    })
+    .delete("/:gameId", async (c) => {
+      const removed = await db
+        .delete(games)
+        .where(inGroup(c.var.group, uuidParam(c, "gameId")))
+        .returning({ id: games.id });
+      if (!removed.length) throw fail(404, "Jogo não encontrado");
+      return c.body(null, 204);
+    })
+    .post("/:gameId/draw", async (c) => {
+      const { group } = c.var;
+      const game = await loadGame(group, uuidParam(c, "gameId"));
+      const needed = game.teamCount * MIN_PER_TEAM;
+      if (game.players.length < needed) throw fail(422, `Marque pelo menos ${needed} jogadores`);
+      const drawResult = draw({
+        config: group.sportConfig,
+        formation: game.formation,
+        teamCount: game.teamCount,
+        mode: game.drawMode,
+        players: game.players,
+      });
+      await db.update(games).set({ drawResult }).where(inGroup(group, game.id));
+      return c.json({ ...game, drawResult });
+    })
+    .put("/:gameId/result", async (c) => {
+      const { group } = c.var;
+      const body = await readBody(c, resultBody);
+      const game = await loadGame(group, uuidParam(c, "gameId"));
+      const saved = game.drawResult;
+      if (!saved) throw fail(409, "Este jogo precisa ser sorteado de novo");
+      const { formation } = game;
+      const edited = {
+        teams: body.teams.map((t, i) => ({ name: saved.teams[i]?.name ?? "", lineup: t.lineup, rotating: false })),
+        reserves: body.reserves,
+      };
+      if (!isValidResult(edited, formation, game.teamCount, game.players.map((p) => p.id))) {
+        throw fail(409, "Os times não batem com os presentes");
+      }
+      const drawResult = refreshRotating(edited, {
+        config: group.sportConfig,
+        formation,
+        players: new Map(game.players.map((p) => [p.id, p])),
+      });
+      await db.update(games).set({ drawResult }).where(inGroup(group, game.id));
+      return c.json({ ...game, drawResult });
+    });
+}
