@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { players as playersData } from "../../data";
 import { useData } from "../../data/useData";
-import { overall } from "../../domain/overall";
-import { MIN_TEAMS } from "../../domain/suggestGame";
+import { overall, shownOverall } from "../../domain/overall";
+import { MIN_TEAMS } from "../../domain/gameOptions";
 import { ActionBar, Button, Confirm } from "../../ui/controls";
 import { CheckIcon } from "../../ui/icons";
 import { Screen, Status } from "../../ui/Screen";
@@ -89,7 +89,9 @@ export function AttendanceScreen() {
                   <span className={styles.box}>{ids.has(p.id) && <CheckIcon />}</span>
                   <span className={styles.name}>{p.name}</span>
                   <span className={styles.position}>{sport.config.positions.find((x) => x.id === p.primaryPositionId)?.abbr}</span>
-                  <span className={styles.overall}>{overall(sport.config, p.primaryPositionId, p.ratings)}</span>
+                  <span className={p.unknown ? `${styles.overall} ${styles.unknown}` : styles.overall}>
+                    {shownOverall(p, overall(sport.config, p.primaryPositionId, p.ratings))}
+                  </span>
                 </label>
               </li>
             ))}

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { SlotView } from "../../domain/overall";
+import { shownOverall, type SlotView } from "../../domain/overall";
 import styles from "./Lineup.module.css";
 
 export type Bib = "light" | "dark";
@@ -8,7 +8,7 @@ export type Selection = { selectedId: string | null; onSelect: (playerId: string
 /** O que o desenho precisa. Na página pública não há overalls. */
 export type LineupSlot = Pick<SlotView, "label" | "overall" | "outOfPosition" | "rotating"> & {
   slot: { id: string; x: number; y: number };
-  player: { id: string; name: string } | null;
+  player: { id: string; name: string; unknown: boolean } | null;
 };
 export type LineupTeam = { name: string; overall: number | null; slots: LineupSlot[] };
 
@@ -16,7 +16,7 @@ export type LineupTeam = { name: string; overall: number | null; slots: LineupSl
 export const isCrowded = (team: LineupTeam) => team.slots.length > 8;
 
 export function playerLabel({ player, label, overall, outOfPosition, rotating }: LineupSlot): string {
-  return `${player?.name}, ${label}${overall === null ? "" : `, ${overall}`}${outOfPosition ? ", fora de posição" : ""}${rotating ? ", rodízio" : ""}`;
+  return `${player?.name}, ${label}${player?.unknown ? ", sem notas" : overall === null ? "" : `, ${overall}`}${outOfPosition ? ", fora de posição" : ""}${rotating ? ", rodízio" : ""}`;
 }
 
 type Props = {
@@ -49,7 +49,7 @@ export function Lineup({ team, bib, side, shortNames, selection }: Props) {
             {player ? (
               <Player selection={selection} id={player.id} label={playerLabel(view)}>
                 <span className={outOfPosition ? `${styles.number} ${styles.improvised}` : styles.number}>
-                  {overall ?? <small>{label}</small>}
+                  {shownOverall(player, overall) ?? <small>{label}</small>}
                 </span>
                 <span className={styles.nameLine}>
                   <span className={styles.name}>{crowded ? shortNames.get(player.id) : player.name}</span>

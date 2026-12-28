@@ -21,6 +21,35 @@ export function overall(config: SportConfig, positionId: string, ratings: Rating
   return Math.round(exactOverall(config, positionId, ratings));
 }
 
+/** Blocos de atributos usados por alguma das posições. */
+export function blocksFor(config: SportConfig, positionIds: string[]) {
+  const used = new Set(
+    config.positions
+      .filter((p) => positionIds.includes(p.id))
+      .flatMap((p) => Object.keys(p.weights))
+      .map((id) => config.attributes.find((a) => a.id === id)?.blockId),
+  );
+  return config.attributeBlocks.filter((b) => used.has(b.id));
+}
+
+type Rated = Pick<RatedPlayer, "ratings" | "unknown" | "primaryPositionId" | "secondaryPositionIds">;
+
+/** Média de cada atributo entre quem tem notas e joga numa posição que usa o bloco dele. */
+export function averageRatings(config: SportConfig, players: Rated[]): Ratings {
+  const known = players
+    .filter((p) => !p.unknown)
+    .map((p) => ({ ratings: p.ratings, blocks: blocksFor(config, [p.primaryPositionId, ...p.secondaryPositionIds]).map((b) => b.id) }));
+  return Object.fromEntries(
+    config.attributes.map((a) => {
+      const values = known.filter((p) => p.blocks.includes(a.blockId)).map((p) => p.ratings[a.id] ?? config.ratingScale.initial);
+      return [a.id, values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : config.ratingScale.initial];
+    }),
+  );
+}
+
+/** O que aparece no lugar do overall. */
+export const shownOverall = (player: Pick<RatedPlayer, "unknown">, value: number | null) => (player.unknown ? "?" : value);
+
 export type Fit = "primary" | "secondary" | "sameArea" | "out";
 
 export function fitFor(
@@ -44,6 +73,9 @@ export const plays = (
 
 export const slotLabel = (config: SportConfig, slot: Slot) =>
   slot.label ?? config.positions.find((p) => p.id === slot.positionId)?.abbr ?? "";
+
+/** Título para quem joga na posição de rodízio, no plural. */
+export const groupTitle = (config: SportConfig) => `${config.positions.find((p) => p.id === config.rotatingPositionId)?.name ?? ""}s`;
 
 export const rotatingSlot = (config: SportConfig, formation: Formation) =>
   formation.slots.find((s) => s.positionId === config.rotatingPositionId);

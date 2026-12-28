@@ -4,7 +4,7 @@ import { useGroup } from "../../app/GroupLayout";
 import { players } from "../../data";
 import { NotFound, type PlayerInput } from "../../data/repositories";
 import { useData } from "../../data/useData";
-import { overall } from "../../domain/overall";
+import { blocksFor, overall } from "../../domain/overall";
 import type { RatedPlayer } from "../../domain/types";
 import { ActionBar, Button, Chips, Confirm, Labeled, Section } from "../../ui/controls";
 import { RatingBar } from "../../ui/RatingBar";
@@ -43,6 +43,8 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
   const [ratings, setRatings] = useState(() =>
     Object.fromEntries(attributes.map((a) => [a.id, player?.ratings[a.id] ?? ratingScale.initial])),
   );
+  const [unknown, setUnknown] = useState(player?.unknown ?? false);
+  const blocks = primary ? blocksFor(sport.config, [primary, ...secondary]) : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -67,7 +69,7 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
       name: name.trim(),
       primaryPositionId: primary,
       secondaryPositionIds: secondary.filter((id) => id !== primary),
-      ratings,
+      ratings: unknown ? {} : ratings,
     };
     void run(() => (player ? players.update(group.id, player.id, input) : players.create(group.id, input)));
   }
@@ -79,7 +81,7 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
           <input value={name} maxLength={60} autoComplete="off" autoCapitalize="words" onChange={(e) => setName(e.target.value)} />
         </Labeled>
         <output className={styles.overall} aria-label="Overall">
-          {primary ? overall(sport.config, primary, ratings) : "–"}
+          {unknown ? "?" : primary ? overall(sport.config, primary, ratings) : "–"}
         </output>
       </div>
 
@@ -97,15 +99,29 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
       </Section>
 
       <Section title="Notas">
-        {attributes.map((a) => (
-          <RatingBar
-            key={a.id}
-            name={a.name}
-            scale={ratingScale}
-            value={ratings[a.id] ?? ratingScale.initial}
-            onChange={(value) => setRatings((r) => ({ ...r, [a.id]: value }))}
-          />
-        ))}
+        <label className={styles.unknown}>
+          <input type="checkbox" role="switch" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
+          <span>Ainda não conheço</span>
+        </label>
+        {unknown && <p className={styles.hint}>No sorteio, conta com a média do grupo.</p>}
+        {!unknown && !primary && <p className={styles.hint}>Escolha a posição principal para dar as notas.</p>}
+        {!unknown &&
+          blocks.map((block) => (
+            <section key={block.id} className={styles.block} aria-label={block.name}>
+              <h3>{block.name}</h3>
+              {attributes
+                .filter((a) => a.blockId === block.id)
+                .map((a) => (
+                  <RatingBar
+                    key={a.id}
+                    name={a.name}
+                    scale={ratingScale}
+                    value={ratings[a.id] ?? ratingScale.initial}
+                    onChange={(value) => setRatings((r) => ({ ...r, [a.id]: value }))}
+                  />
+                ))}
+            </section>
+          ))}
       </Section>
 
       {player && (

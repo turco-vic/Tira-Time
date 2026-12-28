@@ -4,14 +4,15 @@ import { Hono } from "hono";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { draw } from "../../src/domain/draw/draw.js";
-import { chooseFormation } from "../../src/domain/formations.js";
-import { suggestAgain } from "../../src/domain/suggestGame.js";
+import { chooseFormation, sizeLimits } from "../../src/domain/formations.js";
+import { countFixed } from "../../src/domain/gameOptions.js";
+import { averageRatings } from "../../src/domain/overall.js";
 import { isValidResult, refreshRotating } from "../../src/domain/swap.js";
-import type { Formation, RatedPlayer, SportConfig } from "../../src/domain/types.js";
+import { ROTATING_MODES, type Formation, type RatedPlayer, type RotatingMode, type SportConfig } from "../../src/domain/types.js";
 import type { CurrentGroup, Deps, GroupEnv } from "../context.js";
 import { gamePlayers, games, players, playerSportProfiles } from "../db/schema.js";
 import { fail, readBody, uuidParam } from "../http.js";
-import { playerColumns } from "./players.js";
+import { playerColumns, selectPlayers } from "./players.js";
 
 const MIN_PER_TEAM = 2;
 
@@ -25,12 +26,14 @@ const gameBody = (config: SportConfig) =>
     formationId: z.string().optional(),
     teamCount: z.int().min(2).max(8),
     drawMode: z.enum(["balanced", "random"]),
+    rotatingMode: z.enum(ROTATING_MODES).optional(),
     playerIds: z.array(z.guid()).max(200).transform((ids) => [...new Set(ids)]),
   });
 
 const resultBody = z.strictObject({
   teams: z.array(z.object({ lineup: z.record(z.string(), z.guid().nullable()) })),
   reserves: z.array(z.guid()),
+  fixed: z.array(z.guid()).optional(),
 });
 
 const summary = {
@@ -42,6 +45,7 @@ const summary = {
   formation: games.formation,
   teamCount: games.teamCount,
   drawMode: games.drawMode,
+  rotatingMode: games.rotatingMode,
   publicSlug: games.publicSlug,
 };
 
@@ -64,7 +68,11 @@ export function gameRoutes({ db, atomic }: Deps) {
       )
       .where(eq(gamePlayers.gameId, gameId))
       .orderBy(asc(players.name));
-    return { ...game, players: present };
+    if (!present.some((p) => p.unknown)) return { ...game, players: present };
+    // Quem não tem notas joga com a média do grupo.
+    const everyone = await selectPlayers(db, group).where(and(eq(players.groupId, group.id), isNull(players.archivedAt)));
+    const average = averageRatings(group.sportConfig, everyone);
+    return { ...game, players: present.map((p) => (p.unknown ? { ...p, ratings: average } : p)) };
   }
 
   /** Impede marcar presença de jogador de outro grupo ou arquivado. */
@@ -77,26 +85,22 @@ export function gameRoutes({ db, atomic }: Deps) {
     if (found.length !== ids.length) throw fail(400, "Jogador inexistente neste grupo");
   }
 
-  /** Configuração sugerida pelos novos presentes, se ninguém ajustou a atual. */
-  async function suggestion(group: CurrentGroup, game: Awaited<ReturnType<typeof loadGame>>, ids: string[]) {
-    const field = group.sportConfig.fieldTypes.find((f) => f.id === game.fieldTypeId);
-    if (!field || !ids.length) return undefined;
-    const present = await db
-      .select({ primaryPositionId: playerSportProfiles.primaryPositionId })
-      .from(playerSportProfiles)
-      .where(and(inArray(playerSportProfiles.playerId, ids), eq(playerSportProfiles.sportId, group.sportId)));
-    return suggestAgain(group.sportConfig, field, game, game.players, present);
-  }
-
   const attendance = (gameId: string, ids: string[]) =>
     ids.length ? [db.insert(gamePlayers).values(ids.map((playerId) => ({ gameId, playerId })))] : [];
 
-  function formationFor(config: SportConfig, fieldTypeId: string, playersPerTeam: number, formationId?: string): Formation {
+  function formationFor(
+    config: SportConfig,
+    fieldTypeId: string,
+    playersPerTeam: number,
+    formationId?: string,
+    mode: RotatingMode = "team",
+  ): Formation {
     const field = config.fieldTypes.find((f) => f.id === fieldTypeId);
-    if (!field || playersPerTeam < field.minPlayers || playersPerTeam > field.maxPlayers) {
+    const limits = field && sizeLimits(config, field, mode);
+    if (!limits || playersPerTeam < limits.min || playersPerTeam > limits.max) {
       throw fail(400, "Número de jogadores inválido para este campo");
     }
-    const formation = chooseFormation(config, fieldTypeId, playersPerTeam, formationId);
+    const formation = chooseFormation(config, fieldTypeId, playersPerTeam, formationId, mode);
     if (!formation) throw fail(400, "Formação não serve para este número de jogadores");
     return formation;
   }
@@ -120,7 +124,7 @@ export function gameRoutes({ db, atomic }: Deps) {
     .post("/", async (c) => {
       const { group } = c.var;
       const { playerIds, formationId, ...values } = await readBody(c, gameBody(group.sportConfig));
-      const formation = formationFor(group.sportConfig, values.fieldTypeId, values.playersPerTeam, formationId);
+      const formation = formationFor(group.sportConfig, values.fieldTypeId, values.playersPerTeam, formationId, values.rotatingMode);
       await checkPlayers(group, playerIds);
       const id = randomUUID();
       await atomic([
@@ -141,16 +145,15 @@ export function gameRoutes({ db, atomic }: Deps) {
       const playersChanged = playerIds !== undefined && !sameIds(playerIds, currentIds);
       if (playersChanged) await checkPlayers(group, playerIds.filter((id) => !currentIds.includes(id)));
 
-      const setsFormat = [values.fieldTypeId, values.playersPerTeam, values.teamCount, formationId].some((v) => v !== undefined);
-      if (playersChanged && !setsFormat) Object.assign(values, await suggestion(group, current, playerIds));
-
       const fieldTypeId = values.fieldTypeId ?? current.fieldTypeId;
       const playersPerTeam = values.playersPerTeam ?? current.playersPerTeam;
-      const sameSize = fieldTypeId === current.fieldTypeId && playersPerTeam === current.playersPerTeam;
+      const rotatingMode = values.rotatingMode ?? current.rotatingMode;
+      const sameMode = rotatingMode === current.rotatingMode;
+      const sameSize = sameMode && fieldTypeId === current.fieldTypeId && playersPerTeam === current.playersPerTeam;
       const keepsFormation = sameSize && (formationId ?? current.formation.id) === current.formation.id;
       const formation = keepsFormation
         ? current.formation
-        : formationFor(group.sportConfig, fieldTypeId, playersPerTeam, formationId);
+        : formationFor(group.sportConfig, fieldTypeId, playersPerTeam, formationId, rotatingMode);
 
       // Mudou quem joga ou o formato: o sorteio antigo não vale mais.
       const outdated =
@@ -181,12 +184,15 @@ export function gameRoutes({ db, atomic }: Deps) {
       const { group } = c.var;
       const game = await loadGame(group, uuidParam(c, "gameId"));
       const needed = game.teamCount * MIN_PER_TEAM;
-      if (game.players.length < needed) throw fail(422, `Marque pelo menos ${needed} jogadores`);
+      const onField = game.rotatingMode === "field" ? countFixed(group.sportConfig, game.players) : 0;
+      if (game.rotatingMode === "field" && !onField) throw fail(422, "Ninguém presente para ficar fixo no campo");
+      if (game.players.length - onField < needed) throw fail(422, `Marque pelo menos ${needed + onField} jogadores`);
       const drawResult = draw({
         config: group.sportConfig,
         formation: game.formation,
         teamCount: game.teamCount,
         mode: game.drawMode,
+        rotatingMode: game.rotatingMode,
         players: game.players,
       });
       await db.update(games).set({ drawResult }).where(inGroup(group, game.id));
@@ -202,6 +208,7 @@ export function gameRoutes({ db, atomic }: Deps) {
       const edited = {
         teams: body.teams.map((t, i) => ({ name: saved.teams[i]?.name ?? "", lineup: t.lineup, rotating: false })),
         reserves: body.reserves,
+        ...(game.rotatingMode === "field" && { fixed: body.fixed ?? [] }),
       };
       if (!isValidResult(edited, formation, game.teamCount, game.players.map((p) => p.id))) {
         throw fail(409, "Os times não batem com os presentes");
@@ -209,6 +216,7 @@ export function gameRoutes({ db, atomic }: Deps) {
       const drawResult = refreshRotating(edited, {
         config: group.sportConfig,
         formation,
+        rotatingMode: game.rotatingMode,
         players: new Map(game.players.map((p) => [p.id, p])),
       });
       await db.update(games).set({ drawResult }).where(inGroup(group, game.id));

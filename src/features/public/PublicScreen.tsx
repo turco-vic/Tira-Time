@@ -22,7 +22,7 @@ export function PublicScreen() {
       slots: team.slots.map((s, i) => ({
         slot: { id: `${i}`, x: s.x, y: s.y },
         label: s.label,
-        player: s.player === null ? null : { id: `${t}-${i}`, name: s.player },
+        player: s.player === null ? null : { id: `${t}-${i}`, name: s.player, unknown: false },
         overall: null,
         outOfPosition: false,
         rotating: s.rotating,
@@ -33,12 +33,17 @@ export function PublicScreen() {
   const [top, bottom] = teams;
 
   return (
-    <main className={styles.screen}>
+    <main className={game.fixed ? `${styles.screen} ${styles.withFixed}` : styles.screen}>
       <header className={styles.header}>
         <p>{game.groupName}</p>
         <h1>{formatGameDate(game.startsAt)}</h1>
         <p>{game.location}</p>
       </header>
+      {game.fixed && (
+        <p className={styles.fixed}>
+          <b>{game.fixed.title}</b> {game.fixed.players.join(", ")}
+        </p>
+      )}
       {teams.length === 2 && top && bottom ? (
         <FaceOff field={game.field} top={top} bottom={bottom} shortNames={names} />
       ) : (

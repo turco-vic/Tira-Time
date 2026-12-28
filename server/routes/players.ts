@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import type { SportConfig } from "../../src/domain/types.js";
+import type { Ratings, SportConfig } from "../../src/domain/types.js";
 import type { CurrentGroup, Deps, GroupEnv } from "../context.js";
 import type { Db } from "../db/client.js";
 import { players, playerSportProfiles } from "../db/schema.js";
@@ -12,6 +12,7 @@ export const playerColumns = {
   id: players.id,
   name: players.name,
   ratings: playerSportProfiles.ratings,
+  unknown: sql<boolean>`${playerSportProfiles.ratings} = '{}'::jsonb`,
   primaryPositionId: playerSportProfiles.primaryPositionId,
   secondaryPositionIds: playerSportProfiles.secondaryPositionIds,
 };
@@ -22,7 +23,12 @@ function playerBody(config: SportConfig) {
   const rating = z.int().min(config.ratingScale.min).max(config.ratingScale.max);
   return z.strictObject({
     name: nameField,
-    ratings: z.strictObject(Object.fromEntries(config.attributes.map((a) => [a.id, rating]))),
+    // Todas as notas, ou nenhuma: {} é quem ainda não se conhece.
+    ratings: z
+      .strictObject(Object.fromEntries(config.attributes.map((a) => [a.id, rating])))
+      .partial()
+      .transform((r) => r as Ratings)
+      .refine((r) => [0, config.attributes.length].includes(Object.keys(r).length)),
     primaryPositionId: position,
     secondaryPositionIds: z.array(position),
   });
@@ -31,7 +37,9 @@ function playerBody(config: SportConfig) {
 /** A principal não se repete entre as secundárias. */
 const cleanSecondary = (primary: string, secondary: string[]) => [...new Set(secondary)].filter((id) => id !== primary);
 
-const selectPlayers = (db: Db, group: CurrentGroup) =>
+const isUnknown = (ratings: Ratings) => Object.keys(ratings).length === 0;
+
+export const selectPlayers = (db: Db, group: CurrentGroup) =>
   db
     .select(playerColumns)
     .from(players)
@@ -57,7 +65,7 @@ export function playerRoutes({ db, atomic }: Deps) {
         db.insert(players).values({ id, groupId: group.id, name }),
         db.insert(playerSportProfiles).values({ playerId: id, sportId: group.sportId, ...profile }),
       ]);
-      return c.json({ id, name, ...profile }, 201);
+      return c.json({ id, name, ...profile, unknown: isUnknown(profile.ratings) }, 201);
     })
     .patch("/:playerId", async (c) => {
       const { group } = c.var;
@@ -65,7 +73,7 @@ export function playerRoutes({ db, atomic }: Deps) {
       const body = await readBody(c, playerBody(group.sportConfig).partial());
       const [current] = await selectPlayers(db, group).where(and(active(group.id), eq(players.id, id)));
       if (!current) throw fail(404, "Jogador não encontrado");
-      const { id: _, name, ...merged } = { ...current, ...body };
+      const { id: _, unknown: __, name, ...merged } = { ...current, ...body };
       const profile = { ...merged, secondaryPositionIds: cleanSecondary(merged.primaryPositionId, merged.secondaryPositionIds) };
       await atomic([
         db.update(players).set({ name }).where(and(eq(players.id, id), eq(players.groupId, group.id))),
@@ -74,7 +82,7 @@ export function playerRoutes({ db, atomic }: Deps) {
           .set(profile)
           .where(and(eq(playerSportProfiles.playerId, id), eq(playerSportProfiles.sportId, group.sportId))),
       ]);
-      return c.json({ id, name, ...profile });
+      return c.json({ id, name, ...profile, unknown: isUnknown(profile.ratings) });
     })
     .delete("/:playerId", async (c) => {
       const archived = await db

@@ -4,7 +4,7 @@ import styles from "./PlayerRow.module.css";
 type Props = {
   position: ReactNode;
   name: string;
-  overall: number | null;
+  overall: number | string | null;
   improvised?: boolean;
   selected: boolean;
   label: string;

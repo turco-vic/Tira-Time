@@ -1,5 +1,5 @@
 import { exactOverall, fitFor, plays, rotatingSlot, type Fit } from "../overall.js";
-import type { DrawMode, DrawResult, Formation, RatedPlayer, SportConfig } from "../types.js";
+import type { DrawMode, DrawResult, Formation, RatedPlayer, RotatingMode, SportConfig } from "../types.js";
 
 // Todos os valores em pontos de overall.
 const FIT_PENALTY: Record<Fit, number> = { primary: 0, secondary: 2, sameArea: 8, out: 16 };
@@ -9,6 +9,9 @@ export const EXTRA_PLAYER_POINTS = 3;
 const BALANCE_WEIGHT = 4;
 /** Evita que um dos melhores comece na vaga de rodízio, onde não conta na força. */
 const ROTATING_WEIGHT = 0.5;
+
+/** Dois sem notas no mesmo time só quando não há outro jeito: pesa mais que tudo. */
+const UNKNOWN_PAIR_WEIGHT = 1000;
 
 const ROUNDS = 40;
 const STEPS = 2500;
@@ -25,6 +28,7 @@ export type DrawInput = {
   formation: Formation;
   teamCount: number;
   mode: DrawMode;
+  rotatingMode?: RotatingMode;
   players: RatedPlayer[];
   rng?: Rng;
 };
@@ -44,7 +48,14 @@ function shuffled<T>(items: readonly T[], rng: Rng): T[] {
  */
 type Layout = { cells: number[]; fixed: boolean[]; sizes: number[] };
 
-export function draw({ config, formation, teamCount, mode, players, rng = Math.random }: DrawInput): DrawResult {
+export function draw(input: DrawInput): DrawResult {
+  if (input.rotatingMode !== "field") return drawTeams(input);
+  const isFixed = (p: RatedPlayer) => p.primaryPositionId === input.config.rotatingPositionId;
+  const result = drawTeams({ ...input, players: input.players.filter((p) => !isFixed(p)) });
+  return { ...result, fixed: input.players.filter(isFixed).map((p) => p.id) };
+}
+
+function drawTeams({ config, formation, teamCount, mode, rotatingMode, players, rng = Math.random }: DrawInput): DrawResult {
   if (players.length < teamCount) throw new Error("Menos jogadores do que times");
 
   const slots = formation.slots;
@@ -59,12 +70,43 @@ export function draw({ config, formation, teamCount, mode, players, rng = Math.r
 
   /** Um fixo por time: primeiro quem tem a posição como principal, depois como secundária. */
   function pickFixed(): number[] {
-    if (!rotating) return [];
+    if (!rotating || rotatingMode === "rotation") return [];
     const all = players.map((_, i) => i);
     const id = rotating.positionId;
     const primary = all.filter((i) => players[i]!.primaryPositionId === id);
     const secondary = all.filter((i) => players[i]!.primaryPositionId !== id && plays(players[i]!, id));
     return [...shuffled(primary, rng), ...shuffled(secondary, rng)].slice(0, teamCount);
+  }
+
+  const isUnknown = (i: number) => players[i]!.unknown;
+
+  /**
+   * Divide quem sobrou entre os times e, na última lista, as reservas.
+   * Quem não tem notas joga, no lugar de um reserva se preciso, e vai para o time com menos gente assim.
+   */
+  function spread(rest: number[], sizes: number[], fixedPlayers: number[], teamOrder: number[]): number[][] {
+    const room = [...sizes];
+    const unknowns = new Array<number>(teamCount).fill(0);
+    fixedPlayers.forEach((player, k) => {
+      room[teamOrder[k]!]!--;
+      if (isUnknown(player)) unknowns[teamOrder[k]!]!++;
+    });
+    const seats = room.reduce((sum, r) => sum + r, 0);
+    const playing = rest.slice(0, seats);
+    const bench = rest.slice(seats);
+    bench.forEach((player, b) => {
+      const out = isUnknown(player) ? playing.findIndex((i) => !isUnknown(i)) : -1;
+      if (out >= 0) [playing[out], bench[b]] = [player, playing[out]!];
+    });
+    const members = Array.from({ length: teamCount }, (): number[] => []);
+    for (const player of [...playing.filter(isUnknown), ...playing.filter((i) => !isUnknown(i))]) {
+      const open = teamOrder.filter((t) => room[t]! > 0);
+      const team = isUnknown(player) ? open.reduce((least, t) => (unknowns[t]! < unknowns[least]! ? t : least)) : open[0]!;
+      members[team]!.push(player);
+      room[team]!--;
+      if (isUnknown(player)) unknowns[team]!++;
+    }
+    return [...members.map((m) => shuffled(m, rng)), bench];
   }
 
   function deal(): Layout {
@@ -80,24 +122,21 @@ export function draw({ config, formation, teamCount, mode, players, rng = Math.r
     const rest = shuffled(players.map((_, i) => i).filter((i) => !taken.has(i)), rng);
 
     const cells = new Array<number>(benchStart).fill(EMPTY);
+    const members = spread(rest, sizes, fixedPlayers, teamOrder);
     fixedPlayers.forEach((player, k) => {
       const team = teamOrder[k]!;
       fixed[team] = true;
       cells[team * slotCount + rotatingIndex] = player;
     });
     for (let team = 0; team < teamCount; team++) {
-      let left = sizes[team]! - (fixed[team] ? 1 : 0);
       // A vaga de rodízio vem primeiro: nunca fica vazia se o time tem alguém.
       const fillOrder = slots.map((_, s) => s).sort((a, b) => Number(b === rotatingIndex) - Number(a === rotatingIndex));
       for (const s of fillOrder) {
         const cell = team * slotCount + s;
-        if (left > 0 && cells[cell] === EMPTY) {
-          cells[cell] = rest.pop()!;
-          left--;
-        }
+        if (cells[cell] === EMPTY) cells[cell] = members[team]!.pop() ?? EMPTY;
       }
     }
-    cells.push(...rest);
+    cells.push(...members[teamCount]!);
     return { cells, fixed, sizes };
   }
 
@@ -113,10 +152,12 @@ export function draw({ config, formation, teamCount, mode, players, rng = Math.r
       let count = 0;
       let penalty = 0;
       let weakest = Infinity;
+      let unknowns = 0;
       const offset = team * slotCount;
       const usesRotation = rotatingIndex >= 0 && !fixed[team];
       for (let s = 0; s < slotCount; s++) {
         const player = cells[offset + s]!;
+        if (player !== EMPTY && isUnknown(player)) unknowns++;
         if (player === EMPTY || (usesRotation && s === rotatingIndex)) continue;
         sum += scores[player]![s]!;
         penalty += penalties[player]![s]!;
@@ -128,7 +169,7 @@ export function draw({ config, formation, teamCount, mode, players, rng = Math.r
         if (player !== EMPTY) penalty += ROTATING_WEIGHT * Math.max(0, best[player]! - weakest);
       }
       strength[team] = (count ? sum / count : 0) + EXTRA_PLAYER_POINTS * (sizes[team]! - minSize);
-      misfit[team] = penalty;
+      misfit[team] = penalty + (UNKNOWN_PAIR_WEIGHT * unknowns * (unknowns - 1)) / 2;
     }
 
     function cost(): number {
@@ -163,6 +204,8 @@ export function draw({ config, formation, teamCount, mode, players, rng = Math.r
         if (a === b || ti !== tj) return false;
         return !isRotating(a === EMPTY ? j : i);
       }
+      // Quem não tem notas não vai para a reserva para aliviar o time.
+      if ((ti === teamCount || tj === teamCount) && isUnknown(a) !== isUnknown(b)) return false;
       const lockedI = isRotating(i) && fixed[ti]!;
       const lockedJ = isRotating(j) && fixed[tj]!;
       return lockedI === lockedJ;

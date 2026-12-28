@@ -1,24 +1,44 @@
-import type { TeamView } from "../../domain/overall";
+import { shownOverall, type TeamView } from "../../domain/overall";
 import type { FieldType } from "../../domain/types";
 import { Lineup, playerLabel, type LineupTeam, type Selection } from "./Lineup";
 import { Pitch } from "./Pitch";
 import { EmptyRow, PlayerRow } from "./PlayerRow";
 import styles from "./views.module.css";
 
-export type Reserve = { id: string; name: string; position: string; overall: number };
+/** Reserva ou fixo no campo. Sem notas, `overall` é "?". */
+export type Reserve = { id: string; name: string; position: string; overall: number | string };
 
 type Shared = Selection & {
   teams: TeamView[];
   reserves: Reserve[];
   field: FieldType;
   shortNames: ReadonlyMap<string, string>;
-  /** Quem está fora de posição, em uma linha. */
+  /** Quem está fora de posição e times com mais de um sem notas. */
   note: string | null;
 };
 
 const Note = ({ children }: { children: string | null }) => (children ? <p className={styles.note}>{children}</p> : null);
 
-const reserveLabel = (r: Reserve) => `${r.name}, ${r.position}, ${r.overall}, reserva`;
+const spoken = (r: Reserve) => `${r.name}, ${r.position}, ${r.overall === "?" ? "sem notas" : r.overall}`;
+const reserveLabel = (r: Reserve) => `${spoken(r)}, reserva`;
+
+/** Os fixos no campo, numa linha acima dos times. */
+export function FixedRow({ title, fixed, shortNames, selectedId, onSelect }: Selection & Pick<Shared, "shortNames"> & { title: string; fixed: Reserve[] }) {
+  return (
+    <section className={styles.fixed} aria-label={title}>
+      <h2>{title}</h2>
+      <ul>
+        {fixed.map((p) => (
+          <li key={p.id}>
+            <button type="button" aria-pressed={p.id === selectedId} aria-label={`${spoken(p)}, fixo no campo`} onClick={() => onSelect(p.id)}>
+              {shortNames.get(p.id)} <b>{p.overall}</b>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function TeamTitle({ team }: { team: LineupTeam }) {
   return (
@@ -87,7 +107,7 @@ export function FieldView({ teams, pair, reserves, field, shortNames, note, ...s
   const top = teams[pair[0]]!;
   const bottom = teams[pair[1]]!;
   const others = teams.filter((_, i) => !pair.includes(i));
-  const cell = (id: string, overall: number | null, label: string, improvised = false) => (
+  const cell = (id: string, overall: number | string | null, label: string, improvised = false) => (
     <li key={id}>
       <button
         type="button"
@@ -110,7 +130,7 @@ export function FieldView({ teams, pair, reserves, field, shortNames, note, ...s
         <section key={team.name} className={styles.section}>
           <TeamTitle team={team} />
           <ul className={styles.cells}>
-            {team.slots.map((s) => s.player && cell(s.player.id, s.overall, playerLabel(s), s.outOfPosition))}
+            {team.slots.map((s) => s.player && cell(s.player.id, shownOverall(s.player, s.overall), playerLabel(s), s.outOfPosition))}
           </ul>
         </section>
       ))}
@@ -138,7 +158,7 @@ export function ListView({ teams, reserves, note, selectedId, onSelect }: Shared
                     <PlayerRow
                       position={s.rotating ? `${s.label} · rodízio` : s.label}
                       name={s.player.name}
-                      overall={s.overall}
+                      overall={shownOverall(s.player, s.overall)}
                       improvised={s.outOfPosition}
                       selected={s.player.id === selectedId}
                       label={playerLabel(s)}

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { eq } from "drizzle-orm";
-import { gameMatches, goals, groupMembers } from "../server/db/schema.js";
+import { readFile } from "node:fs/promises";
+import { eq, sql } from "drizzle-orm";
+import { gameMatches, goals, groupMembers, playerSportProfiles } from "../server/db/schema.js";
 import { startApi } from "./api-helpers.js";
 import { config } from "./helpers.js";
 
@@ -116,6 +117,57 @@ test("cria jogador com cada nota da escala do seed, lida da API como a tela faz"
   }
 });
 
+test("sem notas: entra com {}, conta com a média do grupo no jogo e deixa de ser desconhecido ao receber notas", async () => {
+  const { path, ids } = await newGroup(ana, 6);
+  const created = await ana("POST", `${path}/players`, { ...playerBody("Novato", "ca"), ratings: {} });
+  assert.equal(created.status, 201, created.text);
+  assert.deepEqual([created.body.unknown, created.body.ratings], [true, {}]);
+  const game = (await ana("POST", `${path}/games`, gameBody([...ids, created.body.id]))).body;
+  const inGame = game.players.find((p: { id: string }) => p.id === created.body.id);
+  assert.equal(inGame.unknown, true);
+  assert.equal(inGame.ratings.pas, (1 + 2 + 3 + 4 + 5 + 1) / 6, "aqui os goleiros também jogam na linha");
+  assert.equal(inGame.ratings.ref, 1.5, "média dos dois goleiros");
+  assert.equal((await ana("POST", `${path}/games/${game.id}/draw`)).status, 200);
+  assert.doesNotMatch((await api.anonymous("GET", `/public/games/${game.publicSlug}`)).text, /unknown|rating/);
+
+  const renamed = await ana("PATCH", `${path}/players/${created.body.id}`, { name: "Novato 2" });
+  assert.deepEqual([renamed.body.unknown, renamed.body.ratings], [true, {}]);
+  const known = await ana("PATCH", `${path}/players/${created.body.id}`, { ratings: ratings(4) });
+  assert.equal(known.body.unknown, false);
+  assert.ok((await ana("GET", `${path}/players`)).body.every((p: { unknown: boolean }) => !p.unknown));
+});
+
+test("fixos no campo: times só de linha, fixos à parte no app e no link público", async () => {
+  const { path, ids } = await newGroup(ana);
+  const field = { ...gameBody(ids), playersPerTeam: 4, rotatingMode: "field" };
+  assert.equal((await ana("POST", `${path}/games`, { ...field, playersPerTeam: 7 })).status, 400, "7 com goleiro são 6 de linha");
+  const game = (await ana("POST", `${path}/games`, field)).body;
+  assert.equal(game.formation.slots.length, 4);
+  const url = `${path}/games/${game.id}`;
+  const { drawResult } = (await ana("POST", `${url}/draw`)).body;
+  assert.deepEqual([...drawResult.fixed].sort(), ids.slice(0, 2).sort());
+  assert.equal(drawResult.reserves.length, 1);
+  assert.equal((await ana("PUT", `${url}/result`, drawResult)).status, 200);
+  assert.equal((await ana("PUT", `${url}/result`, { ...drawResult, fixed: undefined })).status, 409);
+  const page = (await api.anonymous("GET", `/public/games/${game.publicSlug}`)).body;
+  assert.deepEqual([page.fixed.title, page.fixed.players.sort()], ["Goleiros", ["Jogador 0", "Jogador 1"]]);
+  assert.equal((await ana("PATCH", url, { playerIds: ids.slice(2), discardDraw: true })).status, 200);
+  assert.equal((await ana("POST", `${url}/draw`)).status, 422, "sem ninguém para ficar fixo");
+});
+
+test("migração dos atributos novos: começam em 3, sem mexer nas notas nem em quem não tem", async () => {
+  const { path, ids } = await newGroup(ana, 2);
+  const profile = (id: string) => eq(playerSportProfiles.playerId, id);
+  const old = { vel: 5, for: 1, agi: 2, ref: 4, pas: 5, fin: 1, dri: 2, def: 4 };
+  await api.db.update(playerSportProfiles).set({ ratings: old }).where(profile(ids[0]!));
+  await api.db.update(playerSportProfiles).set({ ratings: {} }).where(profile(ids[1]!));
+  const migration = sql.raw(await readFile("server/db/migrations/0006_new_attributes.sql", "utf8"));
+  await api.db.execute(migration);
+  await api.db.execute(migration);
+  const found = (await ana("GET", `${path}/players`)).body;
+  assert.deepEqual(found.map((p: { ratings: unknown }) => p.ratings), [{ ...old, res: 3, pos: 3, sai: 3, rep: 3 }, {}]);
+});
+
 test("jogo: cria, sorteia, troca e mostra no link público sem notas", async () => {
   const { path, ids } = await newGroup(ana);
   const created = await ana("POST", `${path}/games`, gameBody(ids));
@@ -148,7 +200,7 @@ test("jogo: cria, sorteia, troca e mostra no link público sem notas", async () 
 
   const page = await api.anonymous("GET", publicUrl);
   assert.equal(page.status, 200);
-  assert.deepEqual(Object.keys(page.body).sort(), ["field", "groupName", "location", "reserves", "startsAt", "teams"]);
+  assert.deepEqual(Object.keys(page.body).sort(), ["field", "fixed", "groupName", "location", "reserves", "startsAt", "teams"]);
   assert.deepEqual(Object.keys(page.body.teams[0].slots[0]).sort(), ["label", "player", "rotating", "x", "y"]);
   assert.doesNotMatch(page.text, /rating|overall|weight|email|ana@/i);
   for (const id of ids) assert.ok(!page.text.includes(id));
@@ -164,7 +216,7 @@ test("mudar presentes ou formato só descarta o sorteio com confirmação; mudar
   const moved = (await ana("PATCH", url, { location: "Outro", playerIds: [...ids].reverse(), teamCount: 2 })).body;
   assert.equal(moved.location, "Outro");
   assert.ok(moved.drawResult);
-  for (const change of [{ playerIds: ids.slice(1) }, { playersPerTeam: 6 }, { fieldTypeId: "society" }, { formationId: "quadra-5-2-2" }, { teamCount: 3 }]) {
+  for (const change of [{ playerIds: ids.slice(1) }, { playersPerTeam: 6 }, { fieldTypeId: "society" }, { formationId: "quadra-5-2-2" }, { teamCount: 3 }, { rotatingMode: "rotation" }]) {
     assert.equal((await ana("PATCH", url, { ...change, location: "Não salva" })).status, 409);
   }
   assert.deepEqual((await ana("GET", url)).body, moved, "sem confirmação, nada muda");
@@ -181,21 +233,11 @@ test("mudar presentes ou formato só descarta o sorteio com confirmação; mudar
   assert.equal((await redraw()).status, 422);
 });
 
-test("a presença grava a sugestão, e a configuração ajustada à mão fica", async () => {
+test("mudar a presença não mexe na configuração", async () => {
   const { path, ids } = await newGroup(ana);
   const url = `${path}/games/${(await ana("POST", `${path}/games`, gameBody([]))).body.id}`;
-  const setup = async (body: unknown) => {
-    assert.equal((await ana("PATCH", url, body)).status, 200);
-    const { teamCount, playersPerTeam, formation } = (await ana("GET", url)).body;
-    assert.equal(formation.playerCount, playersPerTeam);
-    return [teamCount, playersPerTeam];
-  };
-  assert.deepEqual(await setup({ playerIds: ids.slice(0, 8) }), [2, 4]);
-  assert.deepEqual(await setup({ playerIds: ids }), [2, 5], "sem ajuste, a sugestão acompanha");
-  assert.deepEqual(await setup({ teamCount: 3, playersPerTeam: 4 }), [3, 4]);
-  assert.deepEqual(await setup({ playerIds: ids.slice(1) }), [3, 4], "ajuste salvo não é trocado");
-  assert.deepEqual(await setup({ playerIds: [] }), [3, 4]);
-  assert.deepEqual(await setup({ playerIds: ids.slice(0, 8) }), [2, 4], "lista refeita do zero volta a sugerir");
+  const { teamCount, playersPerTeam, rotatingMode } = (await ana("PATCH", url, { playerIds: ids.slice(0, 8) })).body;
+  assert.deepEqual([teamCount, playersPerTeam, rotatingMode], [2, 5, "team"]);
 });
 
 test("formação: a primeira é o padrão, e combinações inválidas são recusadas", async () => {

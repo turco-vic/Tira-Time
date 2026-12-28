@@ -4,7 +4,7 @@ import { useGroup } from "../../app/GroupLayout";
 import { games } from "../../data";
 import type { GameDetails, GameInput, GameSummary } from "../../data/repositories";
 import { useData } from "../../data/useData";
-import { formationsFor } from "../../domain/formations";
+import { formationsFor, sizeLimits } from "../../domain/formations";
 import { brToIso, fromInputs, isoToBr, isTime, maskDate, maskTime, toInputs, weekday } from "../../domain/formatDate";
 import type { SportConfig } from "../../domain/types";
 import { ActionBar, Button, Confirm, Labeled } from "../../ui/controls";
@@ -24,14 +24,15 @@ function nextDetails(last?: GameSummary): Details {
   return { startsAt: new Date(next).toISOString(), location: last.location };
 }
 
-/** Ponto de partida, até a configuração ser sugerida pelos presentes. */
+/** Ponto de partida, até escolher uma das opções calculadas pelos presentes. */
 function startingSetup(config: SportConfig, last?: GameSummary): Omit<GameInput, keyof Details | "playerIds"> {
   const field = config.fieldTypes.find((f) => f.id === last?.fieldTypeId) ?? config.fieldTypes[0]!;
   const same = last?.fieldTypeId === field.id ? last : undefined;
-  const playersPerTeam = same?.playersPerTeam ?? field.defaultPlayers;
-  const formations = formationsFor(config, field.id, playersPerTeam);
+  const rotatingMode = last?.rotatingMode ?? "team";
+  const playersPerTeam = same?.playersPerTeam ?? sizeLimits(config, field, rotatingMode).usual;
+  const formations = formationsFor(config, field.id, playersPerTeam, rotatingMode);
   const formation = formations.find((f) => f.id === same?.formation.id) ?? formations[0]!;
-  return { fieldTypeId: field.id, playersPerTeam, formationId: formation.id, teamCount: 2, drawMode: last?.drawMode ?? "balanced" };
+  return { fieldTypeId: field.id, playersPerTeam, formationId: formation.id, teamCount: 2, drawMode: last?.drawMode ?? "balanced", rotatingMode };
 }
 
 export function NewGame() {

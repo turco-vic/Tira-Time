@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { GroupSwitch, useGroup } from "../../app/GroupLayout";
 import { players } from "../../data";
 import { useData } from "../../data/useData";
-import { overall } from "../../domain/overall";
+import { overall, shownOverall } from "../../domain/overall";
 import { ActionBar, Button } from "../../ui/controls";
 import { Screen, Status } from "../../ui/Screen";
 import styles from "./PlayersScreen.module.css";
@@ -23,7 +23,9 @@ export function PlayersScreen() {
             <Link to={p.id} className={styles.row}>
               <span className={styles.name}>{p.name}</span>
               <span className={styles.position}>{abbr(p.primaryPositionId)}</span>
-              <b>{overall(sport.config, p.primaryPositionId, p.ratings)}</b>
+              <b aria-label={p.unknown ? "sem notas" : undefined} role={p.unknown ? "img" : undefined} className={p.unknown ? styles.unknown : undefined}>
+                {shownOverall(p, overall(sport.config, p.primaryPositionId, p.ratings))}
+              </b>
             </Link>
           </li>
         ))}

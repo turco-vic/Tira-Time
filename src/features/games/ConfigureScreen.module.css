@@ -2,3 +2,31 @@
   margin-top: 20px;
   font-weight: 500;
 }
+
+.options {
+  display: grid;
+  gap: 8px;
+}
+
+.options button {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.options button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.current {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}

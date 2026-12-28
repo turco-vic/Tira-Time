@@ -12,7 +12,7 @@ export function useTeams({ groupId, config, game, result, setGame }: Input) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previous, setPrevious] = useState<DrawResult | null>(null);
   const [drawing, setDrawing] = useState(false);
-  const { formation } = game;
+  const { formation, rotatingMode } = game;
   const players = new Map(game.players.map((p) => [p.id, p]));
 
   /** Mostra na hora e salva em seguida. Se falhar, volta ao que era. */
@@ -35,7 +35,7 @@ export function useTeams({ groupId, config, game, result, setGame }: Input) {
     select(id: string) {
       setPrevious(null);
       if (selectedId && selectedId !== id) {
-        const next = swapPlayers(result, selectedId, id, { config, formation, players });
+        const next = swapPlayers(result, selectedId, id, { config, formation, rotatingMode, players });
         if (next !== result) apply(next);
       }
       setSelectedId(selectedId ? null : id);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { brToIso, formatGameDate, fromInputs, isoToBr, isTime, maskDate, maskTime, toInputs, weekday } from "../src/domain/formatDate.js";
+import { formationsFor } from "../src/domain/formations.js";
 import { viewTeam } from "../src/domain/overall.js";
 import { shareText } from "../src/domain/shareText.js";
 import { isValidResult, swapPlayers } from "../src/domain/swap.js";
@@ -20,7 +21,7 @@ const result: DrawResult = {
   ],
   reserves: ["r1"],
 };
-const context = { config, formation: f, players: byId(players) };
+const context = { config, formation: f, rotatingMode: "team" as const, players: byId(players) };
 
 test("troca entre times e com a reserva, sem alterar o original", () => {
   const before = structuredClone(result);
@@ -33,6 +34,25 @@ test("troca entre times e com a reserva, sem alterar o original", () => {
   const inside = swapPlayers(result, "a1", "a4", context);
   assert.deepEqual([inside.teams[0]!.lineup.fixo, inside.teams[0]!.lineup.pivo], ["a4", "a1"]);
   assert.deepEqual(result, before);
+});
+
+test("em rodízio, nem goleiro de posição tira o time do rodízio", () => {
+  const swapped = swapPlayers(result, "g1", "b0", { ...context, rotatingMode: "rotation" });
+  assert.deepEqual(swapped.teams.map((t) => t.rotating), [true, true]);
+});
+
+test("fixo no campo troca com jogador de time e conta na conferência dos presentes", () => {
+  const line = formationsFor(config, "quadra", 4, "field")[0]!;
+  const lineup = (t: string) => Object.fromEntries(line.slots.map((s, i) => [s.id, `${t}${i + 1}`]));
+  const field: DrawResult = { teams: ["a", "b"].map((t) => ({ name: t, rotating: false, lineup: lineup(t) })), reserves: [], fixed: ["g1", "b0"] };
+  const swapped = swapPlayers(field, "g1", "a1", { ...context, formation: line, rotatingMode: "field" });
+  assert.deepEqual(swapped.fixed, ["a1", "b0"]);
+  assert.ok(Object.values(swapped.teams[0]!.lineup).includes("g1"));
+  const ids = players.map((p) => p.id).filter((id) => id !== "r1");
+  assert.ok(isValidResult(swapped, line, 2, ids));
+  assert.ok(!isValidResult({ ...swapped, fixed: [] }, line, 2, ids));
+  const text = shareText({ config, formation: line, result: field, names: new Map(ids.map((id) => [id, id])), title: "Pelada", startsAt: "2026-12-30T23:00:00Z" });
+  assert.match(text, /20:00\n\n\*Goleiros\*\ng1\nb0\n\n\*a\*\nFIXO: a1/);
 });
 
 test("overall muda na troca, e desfazer volta ao estado inicial", () => {

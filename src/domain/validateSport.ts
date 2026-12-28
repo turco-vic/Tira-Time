@@ -8,11 +8,16 @@ export function validateSport(config: SportConfig): string[] {
     if (set.size !== items.length) problems.push(`${label}: id repetido`);
     return set;
   };
+  const blocks = ids(config.attributeBlocks, "blocos");
   const attributes = ids(config.attributes, "atributos");
   const areas = ids(config.areas, "áreas");
   const positions = ids(config.positions, "posições");
   const fields = ids(config.fieldTypes, "campos");
   ids(config.formations, "formações");
+
+  for (const a of config.attributes) {
+    if (!blocks.has(a.blockId)) problems.push(`${a.id}: bloco inexistente`);
+  }
 
   const { min, max, initial, labels } = config.ratingScale;
   if (![min, max, initial].every(Number.isInteger) || min >= max || initial < min || initial > max) {

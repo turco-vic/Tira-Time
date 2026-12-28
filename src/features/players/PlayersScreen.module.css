@@ -26,3 +26,8 @@
   font: 600 24px/1 var(--display);
   text-align: right;
 }
+
+/* Sem notas ainda. */
+.row .unknown {
+  color: var(--muted);
+}

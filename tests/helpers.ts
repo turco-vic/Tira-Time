@@ -19,6 +19,7 @@ export function player(id: string, primary: string, secondary: string[] = [], ra
   return {
     id,
     name: id,
+    unknown: false,
     primaryPositionId: primary,
     secondaryPositionIds: secondary,
     ratings: Object.fromEntries(sport.attributes.map((a) => [a.id, rating])),

@@ -7,7 +7,7 @@ import { config } from "./helpers.js";
 const api = await startApi();
 const call = await api.login("demo");
 
-// Notas na ordem: VEL FOR AGI REF PAS FIN DRI DEF
+const rated = ["vel", "for", "agi", "ref", "pas", "fin", "dri", "def"]; // os demais ficam na nota inicial
 const people: [string, string, string[], number[]][] = [
   ["Marcão", "gol", [], [2, 4, 4, 4, 3, 2, 2, 3]],
   ["Diego", "zag", ["vol"], [3, 4, 3, 3, 3, 2, 2, 4]],
@@ -31,12 +31,13 @@ const people: [string, string, string[], number[]][] = [
   ["João Victor", "mc", [], [3, 3, 3, 2, 4, 3, 3, 3]],
   ["Christopher", "lat", [], [4, 3, 3, 3, 3, 2, 3, 3]],
   ["Zeca", "ca", [], [2, 4, 2, 2, 3, 4, 2, 2]],
+  ["Primo do Beto", "mc", [], []],
 ];
 
 const group = (await call("POST", "/groups", { name: "Pelada de quarta", sportId: "futebol" })).body;
 const ids: string[] = [];
 for (const [name, primaryPositionId, secondaryPositionIds, notes] of people) {
-  const ratings = Object.fromEntries(config.attributes.map((a, i) => [a.id, notes[i]]));
+  const ratings = notes.length ? Object.fromEntries(config.attributes.map((a) => [a.id, notes[rated.indexOf(a.id)] ?? 3])) : {};
   ids.push((await call("POST", `/groups/${group.id}/players`, { name, primaryPositionId, secondaryPositionIds, ratings })).body.id);
 }
 const inDays = (days: number) => new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000 + days * 86_400_000).toISOString();

@@ -6,6 +6,19 @@
   padding: 0 var(--gutter) calc(env(safe-area-inset-bottom) + 24px);
 }
 
+.withFixed {
+  --fixed-space: 32px;
+}
+
+.fixed {
+  min-height: var(--fixed-space);
+}
+
+.fixed b {
+  margin-right: 6px;
+  font: 600 18px var(--display);
+}
+
 .header {
   height: var(--header-space);
   padding-top: calc(env(safe-area-inset-top) + 12px);

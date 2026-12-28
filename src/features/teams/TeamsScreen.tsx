@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate } from "../../domain/formatDate";
-import { overall } from "../../domain/overall";
+import { groupTitle, overall, shownOverall } from "../../domain/overall";
 import { shareText } from "../../domain/shareText";
 import { shortNames } from "../../domain/shortNames";
 import type { DrawResult } from "../../domain/types";
@@ -13,7 +13,7 @@ import { BackLink } from "../../ui/Screen";
 import { useGame } from "../games/GameLayout";
 import styles from "./TeamsScreen.module.css";
 import { useTeams } from "./useTeams";
-import { FieldView, ListView, StackedView, type Reserve } from "./views";
+import { FieldView, FixedRow, ListView, StackedView, type Reserve } from "./views";
 import { saveView, savedView, ViewSwitch, type View } from "./ViewSwitch";
 
 export function TeamsScreen() {
@@ -38,13 +38,25 @@ function Teams({ result }: { result: DrawResult }) {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  const reserves = result.reserves.flatMap((id): Reserve[] => {
-    const player = players.get(id);
-    if (!player) return [];
-    const position = sport.config.positions.find((p) => p.id === player.primaryPositionId)?.abbr ?? "";
-    return [{ id, name: player.name, position, overall: overall(sport.config, player.primaryPositionId, player.ratings) }];
-  });
+  /** Quem não está em nenhum time. Sem `positionId`, vale a posição principal. */
+  const outside = (ids: string[], positionId?: string) =>
+    ids.flatMap((id): Reserve[] => {
+      const player = players.get(id);
+      if (!player) return [];
+      const at = positionId ?? player.primaryPositionId;
+      const position = sport.config.positions.find((p) => p.id === at)?.abbr ?? "";
+      return [{ id, name: player.name, position, overall: shownOverall(player, overall(sport.config, at, player.ratings))! }];
+    });
+  const reserves = outside(result.reserves);
+  const fixed = outside(result.fixed ?? [], sport.config.rotatingPositionId);
   const improvised = teams.flatMap((t) => t.slots).filter((s) => s.outOfPosition && s.player);
+  const crowded = teams
+    .map((t) => ({ name: t.name, unknown: t.slots.flatMap((s) => (s.player?.unknown ? [s.player.name] : [])) }))
+    .filter((t) => t.unknown.length > 1);
+  const notes = [
+    ...(improvised.length ? [`Fora de posição: ${improvised.map((s) => `${s.player!.name} (${s.label})`).join(", ")}`] : []),
+    ...crowded.map((t) => `${t.name} tem mais de um sem notas: ${t.unknown.join(", ")}`),
+  ];
   const choosesPair = view === "field" && teams.length > 2;
 
   const shared = {
@@ -52,7 +64,7 @@ function Teams({ result }: { result: DrawResult }) {
     reserves,
     field,
     shortNames: shortNames(game.players),
-    note: improvised.length ? `Fora de posição: ${improvised.map((s) => `${s.player!.name} (${s.label})`).join(", ")}` : null,
+    note: notes.join(". ") || null,
     selectedId: selected?.id ?? null,
     onSelect: state.select,
   };
@@ -72,7 +84,7 @@ function Teams({ result }: { result: DrawResult }) {
   }
 
   return (
-    <main className={`${styles.screen} ${choosesPair ? styles.withPair : ""}`}>
+    <main className={`${styles.screen} ${choosesPair ? styles.withPair : ""} ${fixed.length ? styles.withFixed : ""}`}>
       <header className={styles.header}>
         <div className={styles.top}>
           <BackLink to="../configurar" label="Configurar" />
@@ -114,6 +126,7 @@ function Teams({ result }: { result: DrawResult }) {
         </p>
       </header>
 
+      {fixed.length > 0 && <FixedRow {...shared} title={groupTitle(sport.config)} fixed={fixed} />}
       {view === "field" && <FieldView {...shared} pair={pair} />}
       {view === "list" && <ListView {...shared} />}
       {view === "stacked" && <StackedView {...shared} />}

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { blocksFor } from "../src/domain/overall.js";
 import { validateSport } from "../src/domain/validateSport.js";
 import { football } from "../server/db/seed/football.js";
 
@@ -13,6 +14,21 @@ test("há formação cadastrada para cada número de cada campo", () => {
       assert.ok(options.every((o) => o.slots.filter((s) => s.positionId === "gol").length === 1));
     }
   }
+});
+
+test("cada posição usa os Gerais e mais um bloco: goleiro ou linha", () => {
+  const { positions, attributes } = football.config;
+  assert.equal(attributes.length, 12);
+  for (const p of positions) {
+    assert.deepEqual(blocksFor(football.config, [p.id]).map((b) => b.name), ["Gerais", p.id === "gol" ? "Goleiro" : "Linha"], p.id);
+  }
+  assert.deepEqual(blocksFor(football.config, ["gol", "ca"]).map((b) => b.name), ["Gerais", "Linha", "Goleiro"]);
+});
+
+test("validação acusa atributo sem bloco", () => {
+  const broken = structuredClone(football.config);
+  broken.attributes[0]!.blockId = "outro";
+  assert.equal(validateSport(broken).length, 1);
 });
 
 test("validação acusa escala de notas errada", () => {

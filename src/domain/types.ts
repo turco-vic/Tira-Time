@@ -1,6 +1,8 @@
 // Tipos compartilhados entre front e API. Nada aqui conhece um esporte específico.
 
-export type Attribute = { id: string; name: string; abbr: string };
+/** Grupo de atributos no cadastro. Só aparece para quem joga numa posição que dá peso a algum deles. */
+export type AttributeBlock = { id: string; name: string };
+export type Attribute = { id: string; name: string; abbr: string; blockId: string };
 export type Area = { id: string; name: string };
 
 export type Position = {
@@ -48,6 +50,7 @@ export type RatingScale = { min: number; max: number; initial: number; labels: s
 
 export type SportConfig = {
   ratingScale: RatingScale;
+  attributeBlocks: AttributeBlock[];
   attributes: Attribute[];
   areas: Area[];
   positions: Position[];
@@ -68,15 +71,31 @@ export type DrawTeam = {
   rotating: boolean;
 };
 
-export type DrawResult = { teams: DrawTeam[]; reserves: string[] };
+export type DrawResult = {
+  teams: DrawTeam[];
+  reserves: string[];
+  /** Fixos no campo: ficam na posição de rodízio para todos os times. Só existe no modo "field". */
+  fixed?: string[];
+};
 
 export type DrawMode = "balanced" | "random";
+
+/**
+ * Quem ocupa a posição de rodízio. Só faz diferença em esportes com `rotatingPositionId`.
+ * team: cada time leva um fixo; sem fixo, o time reveza.
+ * field: os fixos ficam no campo, e os times não têm essa vaga.
+ * rotation: todos os times revezam, mesmo que haja fixos presentes.
+ */
+export type RotatingMode = "team" | "field" | "rotation";
+export const ROTATING_MODES = ["team", "field", "rotation"] as const satisfies RotatingMode[];
 
 /** O que o sorteio precisa saber de um jogador. */
 export type RatedPlayer = {
   id: string;
   name: string;
   ratings: Ratings;
+  /** Ainda sem notas. Num jogo, `ratings` vem preenchido com a média do grupo. */
+  unknown: boolean;
   primaryPositionId: string;
   secondaryPositionIds: string[];
 };

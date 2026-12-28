@@ -1,14 +1,36 @@
-import type { Formation, Slot, SportConfig } from "./types.js";
+import type { FieldType, Formation, RotatingMode, Slot, SportConfig } from "./types.js";
+
+/** No modo "field", os times jogam sem a vaga de rodízio. */
+const withoutRotating = (config: SportConfig, mode: RotatingMode) => mode === "field" && !!config.rotatingPositionId;
+
+/** Limites de jogadores por time. Sem a vaga de rodízio, cada um é um a menos. */
+export function sizeLimits(config: SportConfig, field: FieldType, mode: RotatingMode) {
+  const less = withoutRotating(config, mode) ? 1 : 0;
+  return { min: field.minPlayers - less, max: field.maxPlayers - less, usual: field.defaultPlayers - less };
+}
 
 /** Formações para um campo e número de jogadores. Nunca vazia: se não houver cadastrada, gera uma. */
-export function formationsFor(config: SportConfig, fieldTypeId: string, playerCount: number): Formation[] {
+export function formationsFor(config: SportConfig, fieldTypeId: string, playerCount: number, mode: RotatingMode = "team"): Formation[] {
+  if (withoutRotating(config, mode)) {
+    return formationsFor(config, fieldTypeId, playerCount + 1).map((f) => ({
+      ...f,
+      playerCount,
+      slots: f.slots.filter((s) => s.positionId !== config.rotatingPositionId),
+    }));
+  }
   const registered = config.formations.filter((f) => f.fieldTypeId === fieldTypeId && f.playerCount === playerCount);
   return registered.length ? registered : [generateFormation(config, fieldTypeId, playerCount)];
 }
 
 /** A formação pedida, ou a primeira se nenhuma foi pedida. `undefined` se a pedida não serve. */
-export function chooseFormation(config: SportConfig, fieldTypeId: string, playerCount: number, formationId?: string) {
-  const options = formationsFor(config, fieldTypeId, playerCount);
+export function chooseFormation(
+  config: SportConfig,
+  fieldTypeId: string,
+  playerCount: number,
+  formationId?: string,
+  mode: RotatingMode = "team",
+) {
+  const options = formationsFor(config, fieldTypeId, playerCount, mode);
   return formationId ? options.find((f) => f.id === formationId) : options[0];
 }
 

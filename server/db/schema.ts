@@ -14,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.js";
-import type { DrawResult, Formation, Ratings, SportConfig } from "../../src/domain/types.js";
+import { ROTATING_MODES, type DrawResult, type Formation, type Ratings, type SportConfig } from "../../src/domain/types.js";
 
 export * from "./auth-schema.js";
 
@@ -26,6 +26,7 @@ const updatedAt = timestamp("updated_at", { withTimezone: true })
 
 export const memberRole = pgEnum("member_role", ["owner", "admin"]);
 export const drawMode = pgEnum("draw_mode", ["balanced", "random"]);
+export const rotatingMode = pgEnum("rotating_mode", ROTATING_MODES);
 
 /** Populada pelo seed. */
 export const sports = pgTable("sports", {
@@ -88,6 +89,7 @@ export const playerSportProfiles = pgTable(
   {
     playerId: uuid("player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
     sportId: text("sport_id").notNull().references(() => sports.id),
+    /** Vazio ({}): ainda sem notas. */
     ratings: jsonb("ratings").$type<Ratings>().notNull(),
     primaryPositionId: text("primary_position_id").notNull(),
     secondaryPositionIds: text("secondary_position_ids").array().notNull().default(sql`'{}'::text[]`),
@@ -110,6 +112,7 @@ export const games = pgTable(
     formation: jsonb("formation").$type<Formation>().notNull(),
     teamCount: integer("team_count").notNull().default(2),
     drawMode: drawMode("draw_mode").notNull().default("balanced"),
+    rotatingMode: rotatingMode("rotating_mode").notNull().default("team"),
     /** Nulo até o primeiro sorteio. */
     drawResult: jsonb("draw_result").$type<DrawResult>(),
     /** nanoid de 16 caracteres, gerado na API. Nunca sequencial. */

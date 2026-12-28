@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { rotatingSlot, slotLabel } from "../../src/domain/overall.js";
+import { groupTitle, rotatingSlot, slotLabel } from "../../src/domain/overall.js";
 import type { Deps } from "../context.js";
 import { gamePlayers, games, groups, players, sports } from "../db/schema.js";
 import { fail } from "../http.js";
@@ -50,6 +50,9 @@ export function publicRoutes({ db }: Deps) {
           rotating: team.rotating && slot.id === rotatingId,
         })),
       })),
+      fixed: game.result.fixed?.length
+        ? { title: groupTitle(game.config), players: game.result.fixed.map((id) => names.get(id) ?? "") }
+        : null,
       reserves: game.result.reserves.map((id) => names.get(id) ?? ""),
     });
   });

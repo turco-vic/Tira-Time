@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { draw } from "../src/domain/draw/draw.js";
-import { exactOverall, overall, viewTeam } from "../src/domain/overall.js";
+import { formationsFor } from "../src/domain/formations.js";
+import { averageRatings, exactOverall, overall, viewTeam } from "../src/domain/overall.js";
 import { isValidResult } from "../src/domain/swap.js";
 import type { DrawResult, Formation, RatedPlayer, SportConfig } from "../src/domain/types.js";
 import { byId, config, crowd, formation, player, seeded } from "./helpers.js";
@@ -113,6 +114,51 @@ for (const mode of ["balanced", "random"] as const) {
   });
 }
 
+test("fixos no campo ficam fora dos times, e os times são só de linha", () => {
+  const f = formationsFor(config, "society", 6, "field")[0]!;
+  for (const mode of ["balanced", "random"] as const) {
+    const players = crowd(21, 2, seeded(11));
+    const result = draw({ config, formation: f, teamCount: 3, mode, rotatingMode: "field", players, rng: seeded(12) });
+    assert.deepEqual(result.fixed, ["p0", "p1"]);
+    assert.ok(result.teams.every((t) => size(t) === 6 && !t.rotating));
+    assert.equal(result.reserves.length, 1);
+    assert.ok(isValidResult(result, f, 3, players.map((p) => p.id)));
+  }
+});
+
+test("em rodízio, todos os times revezam mesmo com goleiros presentes", () => {
+  const players = crowd(12, 2, seeded(13));
+  const result = draw({ config, formation: formation("society-6-2-2-1"), teamCount: 2, mode: "balanced", rotatingMode: "rotation", players, rng: seeded(14) });
+  assert.ok(result.teams.every((t) => t.rotating && t.lineup.gol));
+  assert.equal(result.fixed, undefined);
+});
+
+test("sem notas: no máximo um por time quando dá, e o mais espalhado possível quando não dá", () => {
+  const f = formation("society-6-2-2-1");
+  for (const mode of ["balanced", "random"] as const) {
+    for (let seed = 0; seed < 12; seed++) {
+      for (const [total, unknowns, most] of [[18, 3, 1], [18, 2, 1], [20, 5, 2], [24, 3, 1], [18, 5, 2], [18, 7, 3]] as const) {
+        const rng = seeded(seed * 100 + total + unknowns);
+        // Os primeiros são goleiros: também valem os fixos sem notas.
+        const players = crowd(total, 2, rng).map((p, i) => ({ ...p, unknown: i < unknowns }));
+        const result = draw({ config, formation: f, teamCount: 3, mode, players, rng });
+        const counts = result.teams.map((t) => Object.values(t.lineup).filter((id) => players.find((p) => p.id === id)?.unknown).length);
+        assert.ok(Math.max(...counts) <= most, `${mode} ${total}/${unknowns}: ${counts}`);
+        assert.equal(counts.reduce((a, b) => a + b), unknowns, "ninguém sem notas fica na reserva");
+      }
+    }
+  }
+});
+
+test("média do grupo: só de quem tem notas e usa o bloco", () => {
+  const players = [player("a", "ca", [], 5), player("b", "zag", [], 2), player("g", "gol", [], 1), { ...player("x", "ca"), ratings: {}, unknown: true }];
+  const average = averageRatings(config, players);
+  assert.equal(average.fin, 3.5, "goleiro não entra na média de linha");
+  assert.equal(average.ref, 1, "linha não entra na média de goleiro");
+  assert.equal(average.vel, 8 / 3);
+  assert.equal(averageRatings(config, []).fin, 3);
+});
+
 test("craque não começa no gol do rodízio", () => {
   const f = formation("society-6-2-2-1");
   for (let seed = 0; seed < 20; seed++) {
@@ -150,7 +196,8 @@ test("11 contra 11 com 4 times termina rápido", () => {
 test("outro esporte, sem posição de rodízio, funciona sem mudar código", () => {
   const volley: SportConfig = {
     ratingScale: { min: 0, max: 10, initial: 5, labels: Array.from({ length: 11 }, (_, i) => String(i)) },
-    attributes: [{ id: "saque", name: "Saque", abbr: "SAQ" }, { id: "bloq", name: "Bloqueio", abbr: "BLO" }],
+    attributeBlocks: [{ id: "geral", name: "Geral" }],
+    attributes: [{ id: "saque", name: "Saque", abbr: "SAQ", blockId: "geral" }, { id: "bloq", name: "Bloqueio", abbr: "BLO", blockId: "geral" }],
     areas: [{ id: "rede", name: "Rede" }, { id: "fundo", name: "Fundo" }],
     positions: [
       { id: "lev", name: "Levantador", abbr: "LEV", areaId: "fundo", weights: { saque: 100 } },

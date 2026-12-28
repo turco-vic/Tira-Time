@@ -11,6 +11,10 @@
   --title-height: 44px;
 }
 
+.withFixed {
+  --fixed-space: 48px;
+}
+
 .header {
   height: var(--header-space);
   padding-top: calc(env(safe-area-inset-top) + 4px);

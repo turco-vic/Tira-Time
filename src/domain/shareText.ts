@@ -1,5 +1,5 @@
 import { formatGameDate } from "./formatDate.js";
-import { rotatingSlot, slotLabel } from "./overall.js";
+import { groupTitle, rotatingSlot, slotLabel } from "./overall.js";
 import type { DrawResult, Formation, SportConfig } from "./types.js";
 
 type ShareInput = {
@@ -30,6 +30,7 @@ export function shareText({ config, formation, result, names, title, startsAt, l
       return [`${slotLabel(config, slot)}: ${name(id)}${team.rotating && slot.id === rotatingId ? " (rodízio)" : ""}`];
     }),
   ]);
+  const fixed = result.fixed?.length ? [[`*${groupTitle(config)}*`, ...result.fixed.map(name)]] : [];
   const reserves = result.reserves.length ? [["*Reservas*", ...result.reserves.map(name)]] : [];
-  return [header, ...teams, ...reserves, ...(url ? [[url]] : [])].map((block) => block.join("\n")).join("\n\n");
+  return [header, ...fixed, ...teams, ...reserves, ...(url ? [[url]] : [])].map((block) => block.join("\n")).join("\n\n");
 }

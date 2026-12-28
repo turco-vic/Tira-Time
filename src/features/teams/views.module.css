@@ -1,9 +1,49 @@
 /* De ponta a ponta. Cabe entre o topo e os botões, e deixa aparecer o começo do que vem abaixo se houver altura. */
 .fullPitch {
-  --room: calc(100svh - var(--header-space) - var(--actions-space));
+  --room: calc(100svh - var(--header-space) - var(--fixed-space, 0px) - var(--actions-space));
   width: auto;
   height: min(min(100vw, 520px) / var(--ratio), max(var(--room) - 40px, min(var(--room), 400px)));
   margin: 0 calc(-1 * var(--gutter));
+}
+
+/* Uma linha só: com muita gente, rola para o lado. */
+.fixed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--fixed-space);
+}
+
+.fixed h2 {
+  flex: none;
+  font-size: 18px;
+}
+
+.fixed ul {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.fixed li {
+  flex: none;
+}
+
+.fixed button {
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.fixed b {
+  margin-left: 2px;
+  font: 600 19px/1 var(--display);
+}
+
+.fixed button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg);
 }
 
 .halfPitch {
