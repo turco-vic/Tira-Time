@@ -27,6 +27,13 @@ export const PeopleIcon = () => (
   </Icon>
 );
 
+/** Escudo de time. */
+export const ShieldIcon = () => (
+  <Icon>
+    <path d="M12 3.5 19 6v5.5c0 4.2-2.8 7.3-7 9-4.2-1.7-7-4.8-7-9V6l7-2.5Z" />
+  </Icon>
+);
+
 export const CalendarIcon = () => (
   <Icon>
     <rect x="4" y="5.5" width="16" height="14.5" rx="2" />

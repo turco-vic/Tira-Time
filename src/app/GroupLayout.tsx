@@ -3,11 +3,9 @@ import { Link, Navigate, Outlet, useParams } from "react-router";
 import { groups, session } from "../data";
 import { NotSignedIn, type Group, type Sport } from "../data/repositories";
 import { useData } from "../data/useData";
-import { ChevronDownIcon } from "../ui/icons";
 import { NavBar } from "../ui/NavBar";
 import { Screen, Status } from "../ui/Screen";
 import { lastGroup } from "./lastGroup";
-import styles from "./GroupLayout.module.css";
 
 type Context = { group: Group; sport: Sport };
 const GroupContext = createContext<Context | null>(null);
@@ -46,7 +44,7 @@ export function GroupLayout() {
   if (list.data && !group) {
     return (
       <Screen title="Grupo não encontrado">
-        <Link to="/grupos">Ver meus grupos</Link>
+        <Link to="/">Ver meus grupos</Link>
       </Screen>
     );
   }
@@ -56,16 +54,5 @@ export function GroupLayout() {
       <Outlet key={group.id} />
       <NavBar groupId={group.id} />
     </GroupContext>
-  );
-}
-
-/** Nome do grupo no topo. Tocar nele troca de grupo. */
-export function GroupSwitch() {
-  const { group } = useGroup();
-  return (
-    <Link to="/grupos" className={styles.switch} aria-label={`${group.name}. Trocar de grupo`}>
-      <span>{group.name}</span>
-      <ChevronDownIcon />
-    </Link>
   );
 }

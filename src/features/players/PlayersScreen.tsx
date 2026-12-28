@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router";
-import { GroupSwitch, useGroup } from "../../app/GroupLayout";
+import { useGroup } from "../../app/GroupLayout";
 import { players } from "../../data";
 import { useData } from "../../data/useData";
 import { overall, shownOverall } from "../../domain/overall";
@@ -15,7 +15,7 @@ export function PlayersScreen() {
   const abbr = (id: string) => sport.config.positions.find((p) => p.id === id)?.abbr;
 
   return (
-    <Screen title="Jogadores" top={<GroupSwitch />}>
+    <Screen title="Jogadores">
       {data.length === 0 && <p className={styles.empty}>Cadastre quem costuma jogar.</p>}
       <ul>
         {data.map((p) => (

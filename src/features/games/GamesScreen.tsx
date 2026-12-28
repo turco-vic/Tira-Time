@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router";
-import { GroupSwitch, useGroup } from "../../app/GroupLayout";
+import { useGroup } from "../../app/GroupLayout";
 import { InstallHint } from "../../app/InstallHint";
 import { games, players } from "../../data";
 import type { GameSummary } from "../../data/repositories";
@@ -47,7 +47,7 @@ export function GamesScreen() {
     );
 
   return (
-    <Screen title="Jogos" top={<GroupSwitch />}>
+    <Screen title="Jogos">
       {noPlayers ? (
         <p className={styles.meta}>Cadastre os jogadores primeiro.</p>
       ) : (

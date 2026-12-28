@@ -13,7 +13,8 @@ import { ConfigureGame } from "./features/games/ConfigureScreen";
 import { EditDetails, NewGame } from "./features/games/DetailsScreen";
 import { GameLayout } from "./features/games/GameLayout";
 import { GamesScreen } from "./features/games/GamesScreen";
-import { GroupsScreen, NewGroupScreen } from "./features/groups/GroupsScreen";
+import { GroupScreen } from "./features/groups/GroupScreen";
+import { NewGroupScreen } from "./features/groups/NewGroupScreen";
 import { EditPlayer, NewPlayer, NewPlayerForGame } from "./features/players/PlayerForm";
 import { PlayersScreen } from "./features/players/PlayersScreen";
 import { PublicScreen } from "./features/public/PublicScreen";
@@ -36,12 +37,12 @@ createRoot(document.getElementById("root")!).render(
         <Route path="/j/:slug" element={<PublicScreen />} />
         <Route element={<RequireUser />}>
           <Route path="/" element={<Home />} />
-          <Route path="/grupos" element={<GroupsScreen />} />
           <Route path="/grupos/novo" element={<NewGroupScreen />} />
           <Route path="/g/:groupId" element={<GroupLayout />}>
             <Route path="jogadores" element={<PlayersScreen />} />
             <Route path="jogadores/novo" element={<NewPlayer />} />
             <Route path="jogadores/:playerId" element={<EditPlayer />} />
+            <Route path="grupo" element={<GroupScreen />} />
             <Route path="jogos" element={<GamesScreen />} />
             <Route path="jogos/novo" element={<NewGame />} />
             <Route path="jogos/:gameId" element={<GameLayout />}>

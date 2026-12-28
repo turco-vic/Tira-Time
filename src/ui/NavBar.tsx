@@ -1,10 +1,11 @@
 import { NavLink } from "react-router";
-import { CalendarIcon, PeopleIcon } from "./icons";
+import { CalendarIcon, PeopleIcon, ShieldIcon } from "./icons";
 import styles from "./NavBar.module.css";
 
 const items = [
   { to: "jogadores", label: "Jogadores", icon: <PeopleIcon /> },
   { to: "jogos", label: "Jogos", icon: <CalendarIcon /> },
+  { to: "grupo", label: "Grupo", icon: <ShieldIcon /> },
 ];
 
 export function NavBar({ groupId }: { groupId: string }) {

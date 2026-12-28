@@ -22,7 +22,7 @@
   --body: "Inter Variable", system-ui, sans-serif;
 
   --gutter: 16px;
-  --nav-height: 72px;
+  --nav-height: 76px;
   --nav-gap: max(12px, env(safe-area-inset-bottom));
   /* Altura total ocupada pela barra, para o conteúdo nunca ficar embaixo dela. */
   --nav-space: calc(var(--nav-height) + var(--nav-gap) + 8px);
