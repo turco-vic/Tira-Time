@@ -5,8 +5,9 @@ import type { GameDetails } from "../../data/repositories";
 import { useData } from "../../data/useData";
 import { Segmented } from "../../ui/controls";
 import { BackLink, Status } from "../../ui/Screen";
+import { useAutosave, type Autosave } from "./useAutosave";
 
-type Context = { game: GameDetails; setGame: (game: GameDetails) => void };
+type Context = { game: GameDetails; setGame: (game: GameDetails) => void; autosave: Autosave };
 export const useGame = () => useOutletContext<Context>();
 
 export function GameLayout() {
@@ -15,7 +16,14 @@ export function GameLayout() {
   // Sem cache: a lista de presentes é salva por inteiro e não pode partir de dados velhos.
   const { data, error, set } = useData(`game:${gameId}`, () => games.get(group.id, gameId), { cached: false });
   if (!data) return <Status error={error} />;
-  return <Outlet context={{ game: data, setGame: set } satisfies Context} />;
+  return <LoadedGame key={data.id} game={data} setGame={set} />;
+}
+
+/** O salvamento fica acima das etapas: trocar de etapa não interrompe nem embaralha os pedidos. */
+function LoadedGame({ game, setGame }: Omit<Context, "autosave">) {
+  const { group } = useGroup();
+  const autosave = useAutosave(group.id, game, setGame);
+  return <Outlet context={{ game, setGame, autosave } satisfies Context} />;
 }
 
 /** Mínimo para um time existir no sorteio. A API usa o mesmo número. */

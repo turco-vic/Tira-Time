@@ -21,6 +21,20 @@ export function suggestSetup(field: FieldType, present: number, fixed: number): 
   return { teamCount, playersPerTeam: clamp(Math.floor(present / teamCount), minPlayers, maxPlayers) };
 }
 
+type Attendance = Pick<RatedPlayer, "primaryPositionId">[];
+
+/**
+ * Mudou quem vem: devolve a nova sugestão, ou `undefined` para manter a configuração.
+ * Mantém quando alguém já a ajustou, ou seja, quando ela não é a sugerida para os presentes de antes.
+ */
+export function suggestAgain(config: SportConfig, field: FieldType, current: Setup, before: Attendance, now: Attendance): Setup | undefined {
+  if (!now.length) return undefined;
+  const suggest = (players: Attendance) => suggestSetup(field, players.length, countFixed(config, players));
+  const old = suggest(before);
+  const untouched = !before.length || (old.teamCount === current.teamCount && old.playersPerTeam === current.playersPerTeam);
+  return untouched ? suggest(now) : undefined;
+}
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Ex.: "20 presentes, 3 goleiros: 3 times de 6, 2 reservas". */

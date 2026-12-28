@@ -181,6 +181,23 @@ test("mudar presentes ou formato só descarta o sorteio com confirmação; mudar
   assert.equal((await redraw()).status, 422);
 });
 
+test("a presença grava a sugestão, e a configuração ajustada à mão fica", async () => {
+  const { path, ids } = await newGroup(ana);
+  const url = `${path}/games/${(await ana("POST", `${path}/games`, gameBody([]))).body.id}`;
+  const setup = async (body: unknown) => {
+    assert.equal((await ana("PATCH", url, body)).status, 200);
+    const { teamCount, playersPerTeam, formation } = (await ana("GET", url)).body;
+    assert.equal(formation.playerCount, playersPerTeam);
+    return [teamCount, playersPerTeam];
+  };
+  assert.deepEqual(await setup({ playerIds: ids.slice(0, 8) }), [2, 4]);
+  assert.deepEqual(await setup({ playerIds: ids }), [2, 5], "sem ajuste, a sugestão acompanha");
+  assert.deepEqual(await setup({ teamCount: 3, playersPerTeam: 4 }), [3, 4]);
+  assert.deepEqual(await setup({ playerIds: ids.slice(1) }), [3, 4], "ajuste salvo não é trocado");
+  assert.deepEqual(await setup({ playerIds: [] }), [3, 4]);
+  assert.deepEqual(await setup({ playerIds: ids.slice(0, 8) }), [2, 4], "lista refeita do zero volta a sugerir");
+});
+
 test("formação: a primeira é o padrão, e combinações inválidas são recusadas", async () => {
   const { path, ids } = await newGroup(ana, 4);
   const game = (await ana("POST", `${path}/games`, gameBody(ids))).body;

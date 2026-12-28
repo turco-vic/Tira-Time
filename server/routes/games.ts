@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { draw } from "../../src/domain/draw/draw.js";
 import { chooseFormation } from "../../src/domain/formations.js";
+import { suggestAgain } from "../../src/domain/suggestGame.js";
 import { isValidResult, refreshRotating } from "../../src/domain/swap.js";
 import type { Formation, RatedPlayer, SportConfig } from "../../src/domain/types.js";
 import type { CurrentGroup, Deps, GroupEnv } from "../context.js";
@@ -76,6 +77,17 @@ export function gameRoutes({ db, atomic }: Deps) {
     if (found.length !== ids.length) throw fail(400, "Jogador inexistente neste grupo");
   }
 
+  /** Configuração sugerida pelos novos presentes, se ninguém ajustou a atual. */
+  async function suggestion(group: CurrentGroup, game: Awaited<ReturnType<typeof loadGame>>, ids: string[]) {
+    const field = group.sportConfig.fieldTypes.find((f) => f.id === game.fieldTypeId);
+    if (!field || !ids.length) return undefined;
+    const present = await db
+      .select({ primaryPositionId: playerSportProfiles.primaryPositionId })
+      .from(playerSportProfiles)
+      .where(and(inArray(playerSportProfiles.playerId, ids), eq(playerSportProfiles.sportId, group.sportId)));
+    return suggestAgain(group.sportConfig, field, game, game.players, present);
+  }
+
   const attendance = (gameId: string, ids: string[]) =>
     ids.length ? [db.insert(gamePlayers).values(ids.map((playerId) => ({ gameId, playerId })))] : [];
 
@@ -128,6 +140,9 @@ export function gameRoutes({ db, atomic }: Deps) {
       const currentIds = current.players.map((p) => p.id);
       const playersChanged = playerIds !== undefined && !sameIds(playerIds, currentIds);
       if (playersChanged) await checkPlayers(group, playerIds.filter((id) => !currentIds.includes(id)));
+
+      const setsFormat = [values.fieldTypeId, values.playersPerTeam, values.teamCount, formationId].some((v) => v !== undefined);
+      if (playersChanged && !setsFormat) Object.assign(values, await suggestion(group, current, playerIds));
 
       const fieldTypeId = values.fieldTypeId ?? current.fieldTypeId;
       const playersPerTeam = values.playersPerTeam ?? current.playersPerTeam;

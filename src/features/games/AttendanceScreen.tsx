@@ -10,7 +10,6 @@ import { CheckIcon } from "../../ui/icons";
 import { Screen, Status } from "../../ui/Screen";
 import styles from "./AttendanceScreen.module.css";
 import { GameSteps, MIN_PER_TEAM, useGame } from "./GameLayout";
-import { useAttendance } from "./useAttendance";
 
 const NEEDED = MIN_TEAMS * MIN_PER_TEAM;
 
@@ -19,10 +18,11 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toL
 
 export function AttendanceScreen() {
   const { group, sport } = useGroup();
-  const { game, setGame } = useGame();
+  const { game, autosave } = useGame();
   const navigate = useNavigate();
   const { data, error } = useData(`players:${group.id}`, () => playersData.list(group.id));
-  const attendance = useAttendance(group.id, game, setGame);
+  const ids = new Set(autosave.draft?.playerIds ?? game.players.map((p) => p.id));
+  const mark = (next: Iterable<string>) => autosave.change({ playerIds: [...next] });
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -30,7 +30,7 @@ export function AttendanceScreen() {
   const created = (useLocation().state as { created?: string } | null)?.created;
   useEffect(() => {
     if (!created) return;
-    attendance.change(new Set([...attendance.ids, created]));
+    mark(new Set([...ids, created]));
     navigate(".", { replace: true, state: null });
   }, [created]);
 
@@ -39,20 +39,19 @@ export function AttendanceScreen() {
   // Quem foi excluído do grupo mas já estava neste jogo continua na lista.
   const known = new Set(data.map((p) => p.id));
   const everyone = [...data, ...game.players.filter((p) => !known.has(p.id))];
-  const { ids } = attendance;
   const all = everyone.length > 0 && everyone.every((p) => ids.has(p.id));
   const shown = everyone.filter((p) => plain(p.name).includes(plain(search)));
 
   const toggle = (id: string) => {
     const next = new Set(ids);
     if (!next.delete(id)) next.add(id);
-    attendance.change(next);
+    mark(next);
   };
 
   /** Só sai da tela com a presença salva. */
   async function go(to: string) {
     setBusy(true);
-    if (await attendance.flush()) navigate(to, { replace: true });
+    if (await autosave.flush()) navigate(to, { replace: true });
     else setBusy(false);
   }
 
@@ -67,7 +66,7 @@ export function AttendanceScreen() {
               <b>{ids.size}</b> {ids.size === 1 ? "presente" : "presentes"}
             </p>
             {!search && (
-              <Button variant="text" onClick={() => attendance.change(new Set(all ? [] : everyone.map((p) => p.id)))}>
+              <Button variant="text" onClick={() => mark(all ? [] : everyone.map((p) => p.id))}>
                 {all ? "Desmarcar todos" : "Marcar todos"}
               </Button>
             )}
@@ -98,15 +97,15 @@ export function AttendanceScreen() {
         </>
       )}
 
-      {attendance.asking && (
-        <Confirm title="Isso apaga o sorteio atual" action="Apagar sorteio" onCancel={attendance.cancel} onConfirm={attendance.confirm} />
+      {autosave.asking && (
+        <Confirm title="Isso apaga o sorteio atual" action="Apagar sorteio" onCancel={autosave.cancel} onConfirm={autosave.confirm} />
       )}
 
-      <ActionBar error={attendance.error}>
+      <ActionBar error={autosave.error}>
         <Button disabled={busy} onClick={() => go("novo-jogador")}>
           Novo jogador
         </Button>
-        {attendance.upToDate ? (
+        {autosave.upToDate ? (
           <Button variant="primary" disabled={busy} onClick={() => go("../times")}>
             Ver times
           </Button>

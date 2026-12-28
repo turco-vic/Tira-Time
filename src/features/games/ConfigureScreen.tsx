@@ -2,9 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { games } from "../../data";
-import { DrawWouldBeLost } from "../../data/repositories";
 import { formationsFor } from "../../domain/formations";
-import { countFixed, describeSetup, MAX_TEAMS, MIN_TEAMS, suggestSetup } from "../../domain/suggestGame";
+import { countFixed, describeSetup, MAX_TEAMS, MIN_TEAMS, suggestSetup, type Setup } from "../../domain/suggestGame";
 import type { DrawMode } from "../../domain/types";
 import { ActionBar, Button, Chips, Confirm, Section, Segmented, Stepper } from "../../ui/controls";
 import { Screen } from "../../ui/Screen";
@@ -12,63 +11,51 @@ import styles from "./ConfigureScreen.module.css";
 import { GameSteps, MIN_PER_TEAM, useGame } from "./GameLayout";
 
 export function ConfigureGame() {
-  const { game } = useGame();
-  // Mudou quem vem: a sugestão é refeita.
-  return <ConfigureForm key={game.players.map((p) => p.id).join()} />;
-}
-
-function ConfigureForm() {
   const { group, sport } = useGroup();
-  const { game, setGame } = useGame();
+  const { game, setGame, autosave } = useGame();
   const { fieldTypes } = sport.config;
   const navigate = useNavigate();
-  const present = game.players.length;
-  const fixed = countFixed(sport.config, game.players);
-  const suggestFor = (id: string) => suggestSetup(fieldTypes.find((f) => f.id === id)!, present, fixed);
-
-  const [fieldTypeId, setFieldTypeId] = useState(game.fieldTypeId);
-  // Já sorteado: mostra o que foi usado. Senão, sugere pelos presentes.
-  const [setup, setSetup] = useState(() => (game.drawResult ? game : suggestFor(game.fieldTypeId)));
-  const [chosenFormation, setChosenFormation] = useState(game.formation.id);
-  const [drawMode, setDrawMode] = useState<DrawMode>(game.drawMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
 
-  const { teamCount, playersPerTeam } = setup;
+  // A sugestão pelos presentes já vem salva no jogo, feita pela API quando a presença muda.
+  const saved = { ...game, formationId: game.formation.id };
+  const { fieldTypeId, teamCount, playersPerTeam, formationId, drawMode } = { ...saved, ...autosave.draft };
+  const present = game.players.length;
+  const fixed = countFixed(sport.config, game.players);
   const field = fieldTypes.find((f) => f.id === fieldTypeId)!;
   const options = formationsFor(sport.config, fieldTypeId, playersPerTeam);
-  const formation = options.find((f) => f.id === chosenFormation) ?? options[0]!;
+  const formation = options.find((f) => f.id === formationId) ?? options[0]!;
   const needed = teamCount * MIN_PER_TEAM;
-  const keepsDraw =
-    !!game.drawResult &&
-    fieldTypeId === game.fieldTypeId &&
-    playersPerTeam === game.playersPerTeam &&
-    formation.id === game.formation.id &&
-    teamCount === game.teamCount &&
-    drawMode === game.drawMode;
 
-  async function draw(discardDraw: boolean) {
-    setAsking(false);
+  /** O formato vai sempre inteiro, para a formação nunca ficar de um tamanho e o time de outro. */
+  function change(next: Partial<Setup & { fieldTypeId: string; formationId: string }>) {
+    const format = { fieldTypeId, teamCount, playersPerTeam, formationId: formation.id, ...next };
+    const fits = formationsFor(sport.config, format.fieldTypeId, format.playersPerTeam);
+    const chosen = fits.find((f) => f.id === format.formationId) ?? fits[0]!;
+    autosave.change({ ...format, formationId: chosen.id });
+  }
+
+  /** Só sai da tela com a configuração salva. */
+  async function go(draw: boolean) {
     setBusy(true);
     setError(null);
     try {
-      const input = { fieldTypeId, playersPerTeam, formationId: formation.id, teamCount, drawMode };
-      await games.update(group.id, game.id, input, discardDraw);
-      setGame(await games.draw(group.id, game.id));
-      navigate("../times", { replace: true });
+      if (await autosave.flush()) {
+        if (draw) setGame(await games.draw(group.id, game.id));
+        navigate("../times", { replace: true });
+        return;
+      }
     } catch (e) {
-      // Outro admin sorteou enquanto esta tela estava aberta.
-      if (e instanceof DrawWouldBeLost) setAsking(true);
-      else setError((e as Error).message);
-      setBusy(false);
+      setError((e as Error).message);
     }
+    setBusy(false);
   }
 
   return (
     <Screen top={<GameSteps current="configurar" game={game} />}>
       <p className={styles.summary} role="status">
-        {describeSetup(sport.config, present, fixed, setup)}
+        {describeSetup(sport.config, present, fixed, { teamCount, playersPerTeam })}
       </p>
 
       <Section title="Times">
@@ -77,14 +64,14 @@ function ConfigureForm() {
           value={teamCount}
           min={MIN_TEAMS}
           max={MAX_TEAMS}
-          onChange={(value) => setSetup({ playersPerTeam, teamCount: value })}
+          onChange={(value) => change({ teamCount: value })}
         />
         <Stepper
           label="Jogadores por time"
           value={playersPerTeam}
           min={field.minPlayers}
           max={field.maxPlayers}
-          onChange={(value) => setSetup({ teamCount, playersPerTeam: value })}
+          onChange={(value) => change({ playersPerTeam: value })}
         />
       </Section>
 
@@ -93,10 +80,9 @@ function ConfigureForm() {
           label="Tipo de campo"
           value={fieldTypeId}
           options={fieldTypes.map((f) => ({ id: f.id, label: f.name }))}
-          onChange={(id) => {
-            setFieldTypeId(id);
-            setSetup(suggestFor(id));
-          }}
+          onChange={(id) =>
+            id !== fieldTypeId && change({ fieldTypeId: id, ...suggestSetup(fieldTypes.find((f) => f.id === id)!, present, fixed) })
+          }
         />
       </Section>
 
@@ -105,7 +91,7 @@ function ConfigureForm() {
           label="Formação"
           options={options.map((f) => ({ id: f.id, label: f.name }))}
           selected={[formation.id]}
-          onToggle={setChosenFormation}
+          onToggle={(id) => id !== formation.id && change({ formationId: id })}
         />
       </Section>
 
@@ -117,21 +103,21 @@ function ConfigureForm() {
             { id: "balanced", label: "Equilibrado" },
             { id: "random", label: "Aleatório" },
           ]}
-          onChange={setDrawMode}
+          onChange={(mode: DrawMode) => autosave.change({ drawMode: mode }, false)}
         />
       </Section>
 
-      {asking && (
-        <Confirm title="Isso apaga o sorteio atual" action="Apagar sorteio" onCancel={() => setAsking(false)} onConfirm={() => draw(true)} />
+      {autosave.asking && (
+        <Confirm title="Isso apaga o sorteio atual" action="Apagar sorteio" onCancel={autosave.cancel} onConfirm={autosave.confirm} />
       )}
 
-      <ActionBar error={error}>
-        {keepsDraw ? (
-          <Button variant="primary" onClick={() => navigate("../times", { replace: true })}>
+      <ActionBar error={error ?? autosave.error}>
+        {autosave.upToDate ? (
+          <Button variant="primary" disabled={busy} onClick={() => go(false)}>
             Ver times
           </Button>
         ) : (
-          <Button variant="primary" disabled={busy || present < needed} onClick={() => (game.drawResult ? setAsking(true) : draw(false))}>
+          <Button variant="primary" disabled={busy || present < needed} onClick={() => go(true)}>
             {present < needed ? `Precisa de ${needed} presentes` : busy ? "Sorteando" : "Sortear"}
           </Button>
         )}
