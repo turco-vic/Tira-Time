@@ -4,7 +4,7 @@
   max-width: 520px;
   min-height: 100svh;
   margin: 0 auto;
-  padding: 24px var(--gutter) max(24px, env(safe-area-inset-bottom));
+  padding: max(24px, env(safe-area-inset-top)) var(--gutter) max(24px, env(safe-area-inset-bottom));
 }
 
 .screen h1 {
