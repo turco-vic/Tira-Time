@@ -1,36 +1,29 @@
 /* De ponta a ponta. Cabe entre o topo e os botões, e deixa aparecer o começo do que vem abaixo se houver altura. */
 .fullPitch {
   --room: calc(100svh - var(--header-space) - var(--fixed-space, 0px) - var(--actions-space));
-  width: auto;
   height: min(min(100vw, 520px) / var(--ratio), max(var(--room) - 40px, min(var(--room), 400px)));
-  margin: 0 calc(-1 * var(--gutter));
 }
 
-/* Uma linha só: com muita gente, rola para o lado. */
 .fixed {
   display: flex;
-  align-items: center;
   gap: 12px;
-  height: var(--fixed-space);
+  min-height: var(--fixed-space);
 }
 
 .fixed h2 {
   flex: none;
   font-size: 18px;
+  line-height: 44px;
 }
 
 .fixed ul {
   display: flex;
-  gap: 4px;
-  overflow-x: auto;
-}
-
-.fixed li {
-  flex: none;
+  flex-wrap: wrap;
+  gap: 0 4px;
 }
 
 .fixed button {
-  height: 44px;
+  min-height: 44px;
   padding: 0 8px;
   border-radius: 6px;
   font-size: 14px;
@@ -48,7 +41,6 @@
 
 .halfPitch {
   height: 260px;
-  margin: 0 calc(-1 * var(--gutter));
 }
 
 /* Ao lado do próprio gol. */
@@ -133,52 +125,4 @@
   .columns {
     column-gap: 12px;
   }
-}
-
-.cells {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-  row-gap: 4px;
-}
-
-.cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  min-height: 48px;
-}
-
-.cellNumber {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  background: var(--control);
-  font: 600 18px/1 var(--display);
-}
-
-.improvised {
-  border: 2px dashed var(--muted);
-}
-
-.cellName {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  line-height: 15px;
-}
-
-.cell[aria-pressed="true"] .cellNumber,
-.cell[aria-pressed="true"] .cellName {
-  background: var(--text);
-  color: var(--bg);
-}
-
-.cell[aria-pressed="true"] .cellName {
-  padding: 0 4px;
 }

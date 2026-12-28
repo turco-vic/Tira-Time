@@ -1,7 +1,6 @@
 import { shownOverall, type TeamView } from "../../domain/overall";
 import type { FieldType } from "../../domain/types";
-import { Lineup, playerLabel, type LineupTeam, type Selection } from "./Lineup";
-import { Pitch } from "./Pitch";
+import { LineupPitch, playerLabel, type LineupTeam, type Selection } from "./Lineup";
 import { EmptyRow, PlayerRow } from "./PlayerRow";
 import styles from "./views.module.css";
 
@@ -12,7 +11,6 @@ type Shared = Selection & {
   teams: TeamView[];
   reserves: Reserve[];
   field: FieldType;
-  shortNames: ReadonlyMap<string, string>;
   /** Quem está fora de posição e times com mais de um sem notas. */
   note: string | null;
 };
@@ -68,121 +66,111 @@ type FaceOffProps = {
   field: Pick<FieldType, "width" | "height" | "shapes">;
   top: LineupTeam;
   bottom: LineupTeam;
-  shortNames: ReadonlyMap<string, string>;
   selection?: Selection;
 };
 
 /** O campo inteiro, um time em cada metade. */
-export function FaceOff({ field, top, bottom, ...rest }: FaceOffProps) {
+export function FaceOff({ field, top, bottom, selection }: FaceOffProps) {
   return (
-    <Pitch field={field} className={styles.fullPitch} style={{ "--ratio": field.width / field.height } as React.CSSProperties}>
+    <LineupPitch
+      field={field}
+      sides={[
+        { team: top, dark: false },
+        { team: bottom, dark: true },
+      ]}
+      className={styles.fullPitch}
+      style={{ "--ratio": field.width / field.height } as React.CSSProperties}
+      selection={selection}
+    >
       <p className={`${styles.score} ${styles.scoreTop}`}>
         {top.name} <b>{top.overall}</b>
       </p>
       <p className={`${styles.score} ${styles.scoreBottom}`}>
         {bottom.name} <b>{bottom.overall}</b>
       </p>
-      <Lineup team={top} side="top" bib="light" {...rest} />
-      <Lineup team={bottom} side="bottom" bib="dark" {...rest} />
-    </Pitch>
+    </LineupPitch>
   );
 }
 
-type StackedProps = Pick<FaceOffProps, "field" | "shortNames" | "selection"> & { teams: LineupTeam[] };
+type StackedProps = Pick<FaceOffProps, "field" | "selection"> & { teams: LineupTeam[] };
 
 /** Meio campo por time, um embaixo do outro. */
-export function StackedPitches({ teams, field, ...rest }: StackedProps) {
+export function StackedPitches({ teams, field, selection }: StackedProps) {
   return teams.map((team, i) => (
     <section key={team.name} className={styles.stacked}>
       <TeamTitle team={team} />
-      <Pitch field={field} half className={styles.halfPitch}>
-        <Lineup team={team} side="full" bib={i % 2 ? "dark" : "light"} {...rest} />
-      </Pitch>
+      <LineupPitch field={field} sides={[{ team, dark: i % 2 === 1 }]} className={styles.halfPitch} selection={selection} />
     </section>
   ));
 }
 
-/** Dois times frente a frente. Os demais e as reservas ficam numa faixa abaixo. */
-export function FieldView({ teams, pair, reserves, field, shortNames, note, ...selection }: Shared & { pair: [number, number] }) {
-  const top = teams[pair[0]]!;
-  const bottom = teams[pair[1]]!;
-  const others = teams.filter((_, i) => !pair.includes(i));
-  const cell = (id: string, overall: number | string | null, label: string, improvised = false) => (
-    <li key={id}>
-      <button
-        type="button"
-        className={styles.cell}
-        aria-pressed={id === selection.selectedId}
-        aria-label={label}
-        onClick={() => selection.onSelect(id)}
-      >
-        <span className={improvised ? `${styles.cellNumber} ${styles.improvised}` : styles.cellNumber}>{overall}</span>
-        <span className={styles.cellName}>{shortNames.get(id)}</span>
-      </button>
-    </li>
+/** Um time em linhas. */
+function TeamRows({ team, selectedId, onSelect }: Selection & { team: TeamView }) {
+  return (
+    <section>
+      <TeamTitle team={team} />
+      <ul>
+        {team.slots.map((s) => (
+          <li key={s.slot.id}>
+            {s.player ? (
+              <PlayerRow
+                stacked
+                position={s.rotating ? `${s.label} · rodízio` : s.label}
+                name={s.player.name}
+                overall={shownOverall(s.player, s.overall)}
+                improvised={s.outOfPosition}
+                selected={s.player.id === selectedId}
+                label={playerLabel(s)}
+                onSelect={() => onSelect(s.player!.id)}
+              />
+            ) : (
+              <EmptyRow position={s.label} />
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
+}
 
+/** Dois times frente a frente. Os demais e as reservas ficam em linhas abaixo. */
+export function FieldView({ teams, pair, reserves, field, note, ...selection }: Shared & { pair: [number, number] }) {
+  const others = teams.filter((_, i) => !pair.includes(i));
   return (
     <>
-      <FaceOff field={field} top={top} bottom={bottom} shortNames={shortNames} selection={selection} />
+      <FaceOff field={field} top={teams[pair[0]]!} bottom={teams[pair[1]]!} selection={selection} />
       <Note>{note}</Note>
-      {others.map((team) => (
-        <section key={team.name} className={styles.section}>
-          <TeamTitle team={team} />
-          <ul className={styles.cells}>
-            {team.slots.map((s) => s.player && cell(s.player.id, shownOverall(s.player, s.overall), playerLabel(s), s.outOfPosition))}
-          </ul>
-        </section>
-      ))}
-      {reserves.length > 0 && (
-        <section className={styles.section}>
-          <h2>Reservas</h2>
-          <ul className={styles.cells}>{reserves.map((r) => cell(r.id, r.overall, reserveLabel(r)))}</ul>
-        </section>
+      {others.length > 0 && (
+        <div className={`${styles.columns} ${styles.section}`}>
+          {others.map((team) => (
+            <TeamRows key={team.name} team={team} {...selection} />
+          ))}
+        </div>
       )}
+      <ReserveList reserves={reserves} {...selection} />
     </>
   );
 }
 
 export function ListView({ teams, reserves, note, selectedId, onSelect }: Shared) {
+  const selection = { selectedId, onSelect };
   return (
     <>
       <div className={styles.columns}>
         {teams.map((team) => (
-          <section key={team.name}>
-            <TeamTitle team={team} />
-            <ul>
-              {team.slots.map((s) => (
-                <li key={s.slot.id}>
-                  {s.player ? (
-                    <PlayerRow
-                      position={s.rotating ? `${s.label} · rodízio` : s.label}
-                      name={s.player.name}
-                      overall={shownOverall(s.player, s.overall)}
-                      improvised={s.outOfPosition}
-                      selected={s.player.id === selectedId}
-                      label={playerLabel(s)}
-                      onSelect={() => onSelect(s.player!.id)}
-                    />
-                  ) : (
-                    <EmptyRow position={s.label} />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
+          <TeamRows key={team.name} team={team} {...selection} />
         ))}
       </div>
       <Note>{note}</Note>
-      <ReserveList reserves={reserves} selectedId={selectedId} onSelect={onSelect} />
+      <ReserveList reserves={reserves} {...selection} />
     </>
   );
 }
 
-export function StackedView({ teams, reserves, field, shortNames, note, ...selection }: Shared) {
+export function StackedView({ teams, reserves, field, note, ...selection }: Shared) {
   return (
     <>
-      <StackedPitches teams={teams} field={field} shortNames={shortNames} selection={selection} />
+      <StackedPitches teams={teams} field={field} selection={selection} />
       <Note>{note}</Note>
       <ReserveList reserves={reserves} {...selection} />
     </>

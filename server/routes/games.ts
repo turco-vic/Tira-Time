@@ -8,7 +8,6 @@ import { chooseFormation, sizeLimits } from "../../src/domain/formations.js";
 import { countFixed } from "../../src/domain/gameOptions.js";
 import { MATCH_RULES } from "../../src/domain/matches.js";
 import { averageRatings } from "../../src/domain/overall.js";
-import { playerNames } from "../../src/domain/playerNames.js";
 import { isValidResult, refreshRotating } from "../../src/domain/swap.js";
 import { ROTATING_MODES, type Formation, type RatedPlayer, type RotatingMode, type SportConfig } from "../../src/domain/types.js";
 import type { CurrentGroup, Deps, GroupEnv } from "../context.js";
@@ -81,11 +80,9 @@ export function gameRoutes({ db, atomic }: Deps) {
     if (!game) throw fail(404, "Jogo não encontrado");
     // Quem não tem notas joga com a média do grupo.
     const average = averageRatings(group.sportConfig, everyone);
-    const active = new Set(everyone.map((p) => p.id));
-    const names = playerNames([...everyone, ...present.filter((p) => !active.has(p.id))]);
     return {
       ...game,
-      players: present.map((p) => ({ ...p, ...names.get(p.id)!, ...(p.unknown && { ratings: average }) })),
+      players: present.map((p) => (p.unknown ? { ...p, ratings: average } : p)),
       matches,
     };
   }

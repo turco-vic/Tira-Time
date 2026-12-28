@@ -19,7 +19,7 @@ O Tira Time usa as notas e as posições dos jogadores para montar times de for�
 - Três modos de goleiro: um por time, fixos no campo para todos os times ou rodízio
 - Opções de montagem calculadas pelos presentes, como "3 times de 6 · 2 goleiros fixos no campo"
 - Campo, society e quadra, com número variável de jogadores por time
-- Apelido opcional. Nos times aparece o apelido ou o primeiro nome, com sobrenome só quando dois se repetem no grupo
+- Apelido opcional. Nos times aparece o apelido ou, sem ele, o nome completo, sempre inteiro
 - Troca de jogadores por toque depois do sorteio
 - Três visualizações dos times: campo, lista e empilhados
 - Link público do jogo com os times e o placar, sem notas nem overalls

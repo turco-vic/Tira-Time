@@ -1,7 +1,7 @@
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { groupTitle, rotatingSlot, slotLabel } from "../../src/domain/overall.js";
-import { playerNames } from "../../src/domain/playerNames.js";
+import { shownName } from "../../src/domain/playerNames.js";
 import type { Deps } from "../context.js";
 import { gamePlayers, games, groups, players, sports } from "../db/schema.js";
 import { fail } from "../http.js";
@@ -13,7 +13,6 @@ export function publicRoutes({ db }: Deps) {
     const [game] = await db
       .select({
         id: games.id,
-        groupId: games.groupId,
         startsAt: games.startsAt,
         location: games.location,
         fieldTypeId: games.fieldTypeId,
@@ -30,18 +29,17 @@ export function publicRoutes({ db }: Deps) {
     const field = game?.config.fieldTypes.find((f) => f.id === game.fieldTypeId);
     if (!game?.result || !field) throw fail(404, "Jogo não encontrado");
 
-    // O grupo inteiro, para saber que nomes se repetem.
-    const present = db.select({ id: gamePlayers.playerId }).from(gamePlayers).where(eq(gamePlayers.gameId, game.id));
     const [rows, matches] = await Promise.all([
       db
         .select({ id: players.id, name: players.name, nickname: players.nickname })
-        .from(players)
-        .where(and(eq(players.groupId, game.groupId), or(isNull(players.archivedAt), inArray(players.id, present)))),
+        .from(gamePlayers)
+        .innerJoin(players, eq(players.id, gamePlayers.playerId))
+        .where(eq(gamePlayers.gameId, game.id)),
       loadMatches(db, game.id),
     ]);
     const { formation } = game;
-    const names = playerNames(rows);
-    const shown = (id: string) => names.get(id)?.displayName ?? "";
+    const names = new Map(rows.map((r) => [r.id, shownName(r)]));
+    const shown = (id: string) => names.get(id) ?? "";
     const rotatingId = rotatingSlot(game.config, formation)?.id;
 
     return c.json({
@@ -55,8 +53,7 @@ export function publicRoutes({ db }: Deps) {
           label: slotLabel(game.config, slot),
           x: slot.x,
           y: slot.y,
-          player: names.get(team.lineup[slot.id] ?? "")?.displayName ?? null,
-          short: names.get(team.lineup[slot.id] ?? "")?.shortName ?? null,
+          player: names.get(team.lineup[slot.id] ?? "") ?? null,
           rotating: team.rotating && slot.id === rotatingId,
         })),
       })),

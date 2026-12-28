@@ -1,5 +1,4 @@
 import type { Match, MatchRule } from "../domain/matches";
-import type { ShownName } from "../domain/playerNames";
 import type { DrawMode, DrawResult, FieldType, Formation, RatedPlayer, RotatingMode, SportConfig } from "../domain/types";
 
 // As telas só conhecem estas interfaces. A troca de implementação acontece em ./index.ts.
@@ -21,7 +20,7 @@ export type GameSettings = {
 export type MatchSettings = { matchMinutes: number; matchRule: MatchRule };
 type StoredGame = GameSettings & MatchSettings & { id: string; formation: Formation; publicSlug: string };
 export type GameSummary = StoredGame & { playerCount: number; drawn: boolean };
-export type GameDetails = StoredGame & { players: (RatedPlayer & ShownName)[]; drawResult: DrawResult | null; matches: Match[] };
+export type GameDetails = StoredGame & { players: RatedPlayer[]; drawResult: DrawResult | null; matches: Match[] };
 export type GameInput = GameSettings & Partial<MatchSettings> & { formationId: string; playerIds: string[] };
 
 export type PublicGame = {
@@ -29,7 +28,7 @@ export type PublicGame = {
   startsAt: string;
   location: string | null;
   field: Pick<FieldType, "width" | "height" | "shapes">;
-  teams: { name: string; slots: { label: string; x: number; y: number; player: string | null; short: string | null; rotating: boolean }[] }[];
+  teams: { name: string; slots: { label: string; x: number; y: number; player: string | null; rotating: boolean }[] }[];
   /** Fixos no campo, que não são de nenhum time. */
   fixed: { title: string; players: string[] } | null;
   reserves: string[];

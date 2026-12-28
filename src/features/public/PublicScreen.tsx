@@ -29,7 +29,6 @@ export function PublicScreen() {
       })),
     }),
   );
-  const names = new Map(game.teams.flatMap((team, t) => team.slots.map((s, i) => [`${t}-${i}`, s.short ?? ""] as const)));
   const [top, bottom] = teams;
 
   return (
@@ -45,9 +44,9 @@ export function PublicScreen() {
         </p>
       )}
       {teams.length === 2 && top && bottom ? (
-        <FaceOff field={game.field} top={top} bottom={bottom} shortNames={names} />
+        <FaceOff field={game.field} top={top} bottom={bottom} />
       ) : (
-        <StackedPitches field={game.field} teams={teams} shortNames={names} />
+        <StackedPitches field={game.field} teams={teams} />
       )}
       {game.matches.length > 0 && (
         <section className={styles.reserves}>

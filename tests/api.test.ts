@@ -155,7 +155,6 @@ test("fixos no campo: times só de linha, fixos à parte no app e no link públi
   assert.equal((await ana("PUT", `${url}/result`, { ...drawResult, fixed: undefined })).status, 409);
   const page = (await api.anonymous("GET", `/public/games/${game.publicSlug}`)).body;
   assert.deepEqual([page.fixed.title, page.fixed.players.sort()], ["Goleiros", ["Jogador 0", "Jogador 1"]]);
-  assert.match(page.teams[0].slots[0].short, /^Jogador \d+$/);
   assert.equal((await ana("PATCH", url, { playerIds: ids.slice(2), discardDraw: true })).status, 200);
   assert.equal((await ana("POST", `${url}/draw`)).status, 422, "sem ninguém para ficar fixo");
 });
@@ -206,7 +205,7 @@ test("jogo: cria, sorteia, troca e mostra no link público sem notas", async () 
   const page = await api.anonymous("GET", publicUrl);
   assert.equal(page.status, 200);
   assert.deepEqual(Object.keys(page.body).sort(), ["field", "fixed", "groupName", "location", "matchMinutes", "matches", "reserves", "startsAt", "teams"]);
-  assert.deepEqual(Object.keys(page.body.teams[0].slots[0]).sort(), ["label", "player", "rotating", "short", "x", "y"]);
+  assert.deepEqual(Object.keys(page.body.teams[0].slots[0]).sort(), ["label", "player", "rotating", "x", "y"]);
   assert.doesNotMatch(page.text, /rating|overall|weight|email|ana@/i);
   for (const id of ids) assert.ok(!page.text.includes(id));
   assert.equal(page.body.teams.length, 2);
@@ -274,13 +273,11 @@ test("apelido: opcional, some quando vazio e aparece no jogo e no link público"
   assert.equal((await ana("PATCH", url, { nickname: null })).body.nickname, null);
 
   const game = (await ana("POST", `${path}/games`, gameBody(all.map((p) => p.id)))).body;
-  const shown = game.players.map((p: { displayName: string; shortName: string }) => [p.displayName, p.shortName]);
-  assert.deepEqual([...shown].sort(), [["Beto", "Beto"], ["Carlos", "Carlos"], ["Davi", "Davi"], ["João Pedro", "João P."]]);
   await ana("POST", `${path}/games/${game.id}/draw`);
   const page = await api.anonymous("GET", `/public/games/${game.publicSlug}`);
-  const slots = page.body.teams.flatMap((t: { slots: { player: string | null; short: string | null }[] }) => t.slots).filter((s: { player: string | null }) => s.player);
-  assert.deepEqual(slots.map((s: { player: string; short: string }) => [s.player, s.short]).sort(), [...shown].sort());
-  assert.doesNotMatch(page.text, /Roberto|Souza|Victor/, "o link público não mostra o nome completo");
+  const shown = page.body.teams.flatMap((t: { slots: { player: string | null }[] }) => t.slots).flatMap((s: { player: string | null }) => s.player ?? []);
+  assert.deepEqual(shown.sort(), ["Beto", "Carlos Souza", "Davi Melo", "João Pedro"]);
+  assert.doesNotMatch(page.text, /Roberto/, "com apelido, o nome do cadastro não vai para o link público");
 });
 
 test("jogador arquivado continua nos jogos antigos", async () => {

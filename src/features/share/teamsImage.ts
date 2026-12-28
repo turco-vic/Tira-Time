@@ -1,6 +1,6 @@
 import { shownOverall, type SlotView, type TeamView } from "../../domain/overall";
 import type { FieldShape, FieldType } from "../../domain/types";
-import { depthOf } from "../teams/depth";
+import { arrange, fitName, LINE, pickHeight, type Measure, type Sizes } from "../teams/arrange";
 
 export type ImageFormat = "field" | "list";
 type Person = { name: string; overall: number | string };
@@ -71,32 +71,13 @@ function fit(ctx: Ctx, text: string, max: number, size: number, font: (size: num
   return { text: `${cut}…`, font: ctx.font };
 }
 
-/** Divide em duas linhas o mais iguais possível, sem partir palavras. */
-function halves(ctx: Ctx, text: string): string[] {
-  const words = text.split(" ");
-  const longest = (lines: string[]) => Math.max(...lines.map((l) => ctx.measureText(l).width));
-  const splits = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
-  return splits.sort((a, b) => longest(a) - longest(b))[0] ?? [text];
-}
-
-type FittedName = { lines: string[]; size: number };
-
-/**
- * O nome sempre inteiro: numa linha, com a letra até 10% menor; senão em duas; e só então a letra diminui mais.
- * Nunca corta nem abrevia.
- */
-function fitName(ctx: Ctx, name: string, max: number, size: number, font: (size: number) => string, maxLines = 2): FittedName {
-  const fits = (lines: string[]) => lines.every((l) => ctx.measureText(l).width <= max);
-  for (let s = size; s >= size * 0.9; s--) {
-    ctx.font = font(s);
-    if (fits([name])) return { lines: [name], size: s };
-  }
-  for (let s = size; ; s--) {
-    ctx.font = font(s);
-    const lines = maxLines > 1 ? halves(ctx, name) : [name];
-    if (fits(lines) || s <= 8) return { lines, size: s };
-  }
-}
+/** Mede com a fonte dada, em qualquer tamanho. */
+const measurer =
+  (ctx: Ctx, font: (size: number) => string): Measure =>
+  (text, size) => {
+    ctx.font = font(100);
+    return (ctx.measureText(text).width * size) / 100;
+  };
 
 /** Título e nomes, em quantas linhas precisar. Devolve a altura; sem `y`, só mede. */
 function people(ctx: Ctx, title: string, list: Person[], showOverall: boolean, color: string, y?: number): number {
@@ -116,7 +97,7 @@ function people(ctx: Ctx, title: string, list: Person[], showOverall: boolean, c
       line++;
     }
     if (y !== undefined) {
-      const { size } = fitName(ctx, text, WIDTH - PAD - x, 32, body, 1);
+      const { size } = fitName(measurer(ctx, body), text, WIDTH - PAD - x, 32, 1);
       write(ctx, text, x, y + (line + 0.5) * lineHeight, { font: body(size), color });
     }
     x += width + 10;
@@ -167,72 +148,40 @@ function pitch(ctx: Ctx, { field, theme }: ImageInput, box: Box, half: boolean) 
   ctx.restore();
 }
 
-type Sizes = { circle: number; name: number };
-type LineupOptions = Sizes & { box: Box; flip: boolean; dark: boolean };
+type LineupOptions = { box: Box; flip: boolean; dark: boolean; sizes: Sizes };
 
-const LINE = 1.1;
-
-/** Onde fica cada jogador e como o nome dele cabe. Só mede, não desenha. */
-function arrange(ctx: Ctx, input: ImageInput, team: TeamView, { box, flip, circle, name }: Sizes & { box: Box; flip: boolean }) {
-  const { showOverall } = input;
-  const depth = depthOf(team.slots.map((s) => s.slot));
-  const crowded = team.slots.length > 8 || box.w < WIDTH;
-  const note = (s: SlotView) => (s.rotating ? "rodízio" : showOverall && !crowded && input.teams.length === 2 && s.player ? s.label : "");
-  const noteSize = Math.round(name * 0.75);
-
-  const place = (maxLines: number) => {
-    const nameHeight = maxLines * name * LINE;
-    const group = circle + nameHeight + noteSize;
-    const edge = group / 2 + 12;
-    const spots = team.slots.map((view) => {
-      const d = edge + depth(view.slot.y) * (box.h - 2 * edge);
-      const y = flip ? box.y + box.h - d : box.y + d;
-      return { view, small: note(view), x: box.x + ((flip ? 100 - view.slot.x : view.slot.x) / 100) * box.w, cy: y - (nameHeight + noteSize) / 2 };
-    });
-    return spots.map((spot) => {
-      const { x, cy, view } = spot;
-      const textHeight = (s: typeof spot) => 3 + nameHeight + (s.small ? noteSize : 0);
-      // O nome vai até a beira do campo, o círculo de alguém ou metade do caminho até outro nome.
-      let room = 2 * Math.min(x - box.x, box.x + box.w - x) - 12;
-      for (const other of spots) {
-        if (other === spot) continue;
-        const dx = Math.abs(other.x - x);
-        const dy = other.cy - cy;
-        if (dy > 0 && dy < circle + textHeight(spot)) room = Math.min(room, 2 * (dx - circle / 2 - 6));
-        if (dy < textHeight(spot) && -dy < textHeight(other)) room = Math.min(room, dx - 12);
-      }
-      return { ...spot, label: fitName(ctx, view.player?.name ?? `${view.label} vazio`, room, name, display) };
-    });
-  };
-  const single = place(1);
-  const places = single.some((p) => p.label.lines.length > 1) ? place(2) : single;
-  return { places, noteSize, smallest: Math.min(...places.map((p) => p.label.size)) };
+/** O time no formato de `arrange`. Com dois times e pouca gente, a posição também aparece. */
+function itemsOf({ showOverall, teams }: ImageInput, team: TeamView) {
+  const positions = showOverall && teams.length === 2 && team.slots.length <= 8;
+  return team.slots.map((view) => ({
+    x: view.slot.x,
+    y: view.slot.y,
+    name: view.player?.name ?? `${view.label} vazio`,
+    note: view.rotating ? "rodízio" : positions && view.player ? view.label : "",
+    view,
+  }));
 }
 
-/**
- * Altura de cada meio campo. Mais alto, sobra lugar para os nomes, mas a imagem inteira aparece menor na tela:
- * fica a altura em que o menor nome aparece maior. `total`: altura da imagem para uma altura de campo.
- */
+/** Mais alto, sobra lugar para os nomes, mas a imagem inteira aparece menor na tela: fica a altura em que o menor nome aparece maior. */
 function bestHeight(ctx: Ctx, input: ImageInput, w: number, base: number, sizes: Sizes, total: (h: number) => number) {
-  let best = { h: base, score: 0 };
-  for (let h = base; h <= base * 1.5; h += 20) {
-    const smallest = Math.min(
-      ...input.teams.map((team, i) => arrange(ctx, input, team, { box: { x: 0, y: 0, w, h }, flip: input.teams.length === 2 && i === 0, ...sizes }).smallest),
-    );
-    const score = smallest * Math.min(1, STORY / total(h));
-    // Só cresce se valer a pena.
-    if (score > best.score * 1.05) best = { h, score };
-  }
-  return best;
+  const measure = measurer(ctx, display);
+  const teams = input.teams.map((team) => itemsOf(input, team));
+  return pickHeight(base, base * 1.5, (h) => {
+    const smallest = teams.map((items, i) => arrange(items, { w, h, flip: teams.length === 2 && i === 0 }, sizes, measure).smallest);
+    return Math.min(...smallest) * Math.min(1, STORY / total(h));
+  });
 }
 
 /** Um time do meio do campo (em cima) ao próprio gol. `flip`: de cabeça para baixo. */
-function lineup(ctx: Ctx, input: ImageInput, team: TeamView, { dark, ...options }: LineupOptions) {
+function lineup(ctx: Ctx, input: ImageInput, team: TeamView, { box, flip, dark, sizes }: LineupOptions) {
   const { showOverall } = input;
-  const { circle } = options;
-  const { places, noteSize } = arrange(ctx, input, team, options);
-  for (const { view, x, cy, label, small } of places) {
+  const { circle, note, gap } = sizes;
+  const { spots } = arrange(itemsOf(input, team), { w: box.w, h: box.h, flip }, sizes, measurer(ctx, display));
+  for (const spot of spots) {
+    const { view, note: small } = spot.item;
     const { player } = view;
+    const x = box.x + spot.x;
+    const cy = box.y + spot.y;
     ctx.beginPath();
     ctx.arc(x, cy, circle / 2 - (player ? 0 : 2), 0, 2 * Math.PI);
     if (player) {
@@ -249,12 +198,14 @@ function lineup(ctx: Ctx, input: ImageInput, team: TeamView, { dark, ...options 
       ctx.setLineDash([]);
     }
 
-    let y = cy + circle / 2 + 3;
-    for (const line of label.lines) {
-      write(ctx, line, x, y + (label.size * LINE) / 2, { font: display(label.size), color: WHITE, align: "center" });
-      y += label.size * LINE;
+    const { lines, size } = spot.label;
+    const labelX = box.x + spot.labelX;
+    let y = cy + circle / 2 + gap / 4;
+    for (const line of lines) {
+      write(ctx, line, labelX, y + (size * LINE) / 2, { font: display(size), color: WHITE, align: "center" });
+      y += size * LINE;
     }
-    if (small) write(ctx, small, x, y + noteSize / 2, { font: body(noteSize), color: WHITE, align: "center" });
+    if (small) write(ctx, small, labelX, y + (note * LINE) / 2, { font: body(note), color: WHITE, align: "center" });
   }
 }
 
@@ -265,6 +216,7 @@ function teamTitle(ctx: Ctx, team: TeamView, { showOverall, theme }: ImageInput,
 }
 
 const TITLE = 72;
+const sizesOf = (circle: number, name: number): Sizes => ({ circle, name, note: Math.round(name * 0.75), gap: 12 });
 const PITCH_GAP = 24;
 
 /** Dois times: um campo inteiro, meio para cada. Mais: um meio campo por time. */
@@ -277,11 +229,11 @@ function fieldLayout(ctx: Ctx, input: ImageInput, available: number) {
     const { h, score } = bestHeight(ctx, input, w, Math.max(least, available / rows - TITLE), sizes, (h) => STORY - available + height(h));
     return { height: height(h), cols, rows, w, sizes, score };
   };
-  if (teams.length === 2) return layout(1, 2, 500, crowded ? { circle: 72, name: 36 } : { circle: 88, name: 40 });
-  const single = layout(1, teams.length, crowded ? 460 : 400, { circle: crowded ? 56 : 66, name: 34 });
+  if (teams.length === 2) return layout(1, 2, 500, crowded ? sizesOf(72, 36) : sizesOf(88, 40));
+  const single = layout(1, teams.length, crowded ? 460 : 400, sizesOf(crowded ? 56 : 66, 34));
   if (teams.length === 3) return single;
   // De quatro em diante, duas colunas, a não ser que os nomes fiquem bem mais legíveis numa só.
-  const double = layout(2, Math.ceil(teams.length / 2), crowded ? 460 : 400, { circle: 60, name: 31 });
+  const double = layout(2, Math.ceil(teams.length / 2), crowded ? 460 : 400, sizesOf(60, 31));
   return single.score > double.score * 1.1 ? single : double;
 }
 
@@ -295,8 +247,8 @@ function drawField(ctx: Ctx, input: ImageInput, y: number, { height, cols, rows,
     teamTitle(ctx, first, input, { ...inner, y });
     teamTitle(ctx, second, input, { ...inner, y: y + height - TITLE });
     pitch(ctx, input, box, false);
-    lineup(ctx, input, first, { box: { ...box, h: half }, flip: true, dark: false, ...sizes });
-    lineup(ctx, input, second, { box: { ...box, y: box.y + half, h: half }, flip: false, dark: true, ...sizes });
+    lineup(ctx, input, first, { box: { ...box, h: half }, flip: true, dark: false, sizes });
+    lineup(ctx, input, second, { box: { ...box, y: box.y + half, h: half }, flip: false, dark: true, sizes });
     return;
   }
   const rowHeight = height / rows;
@@ -309,7 +261,7 @@ function drawField(ctx: Ctx, input: ImageInput, y: number, { height, cols, rows,
     teamTitle(ctx, team, input, { x: left, y: top, w: right - left, h: TITLE });
     const box = { x, y: top + TITLE, w, h: rowHeight - TITLE };
     pitch(ctx, input, box, true);
-    lineup(ctx, input, team, { box, flip: false, dark: i % 2 === 1, ...sizes });
+    lineup(ctx, input, team, { box, flip: false, dark: i % 2 === 1, sizes });
   });
 }
 
@@ -337,7 +289,8 @@ function arrangeList(ctx: Ctx, input: ImageInput, cols: number, available: numbe
   };
   const labelWidth = 16 + Math.max(...slots.map((s) => Math.max(width(s.label, labelSize), s.rotating ? width("rodízio", noteSize) : 0)));
   const room = w - labelWidth - (input.showOverall ? 50 : 0);
-  const name = (view: SlotView) => fitName(ctx, view.player?.name ?? "vazio", room, size, (s) => body(s, 500));
+  const measure = measurer(ctx, (s) => body(s, 500));
+  const name = (view: SlotView) => fitName(measure, view.player?.name ?? "vazio", room, size);
   const names = slots.map(name);
   const tallest = Math.max(...names.map((n) => n.lines.length * n.size * LIST_LINE));
   const small = names.some((n) => n.size < size * 0.8);

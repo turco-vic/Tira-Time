@@ -20,31 +20,31 @@
 .vacant {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 17px;
 }
 
-@media (max-width: 380px) {
-  .row {
-    gap: 3px;
-  }
-
-  .row .position {
-    width: 34px;
-  }
-
-  .row .overall {
-    width: 27px;
-  }
+.stacked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 0 6px;
+  min-height: 48px;
+  padding: 5px 0;
 }
 
-@media (max-width: 350px) {
-  .row .name {
-    font-size: 12px;
-    line-height: 15px;
-  }
+.stacked .position {
+  width: auto;
+}
+
+.stacked .overall {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+}
+
+.row[aria-pressed="true"].stacked .name {
+  padding-left: 6px;
 }
 
 .vacant {

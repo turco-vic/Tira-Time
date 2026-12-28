@@ -3,7 +3,6 @@ import { Navigate, useNavigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate } from "../../domain/formatDate";
 import { groupTitle } from "../../domain/overall";
-import { shortNamesOf } from "../../domain/playerNames";
 import type { DrawResult } from "../../domain/types";
 import { ActionBar, Button, Confirm } from "../../ui/controls";
 import { ChevronDownIcon } from "../../ui/icons";
@@ -50,7 +49,6 @@ function Teams({ result }: { result: DrawResult }) {
     teams,
     reserves,
     field,
-    shortNames: shortNamesOf(game.players),
     note: notes.join(". ") || null,
     selectedId: selected?.id ?? null,
     onSelect: state.select,
@@ -110,7 +108,7 @@ function Teams({ result }: { result: DrawResult }) {
           { title: groupTitle(sport.config), people: fixed },
           { title: "Reservas", people: reserves },
         ]}
-        names={new Map(game.players.map((p) => [p.id, p.displayName]))}
+        names={new Map([...players.values()].map((p) => [p.id, p.name]))}
         game={game}
         actions={matches}
       />
@@ -132,7 +130,7 @@ function Teams({ result }: { result: DrawResult }) {
         {selected ? (
           <>
             <p className={styles.hint} role="status">
-              {selected.name} selecionado. Toque em outro para trocar.
+              Trocar {selected.name} com quem?
             </p>
             <Button onClick={state.cancel}>Cancelar</Button>
           </>
