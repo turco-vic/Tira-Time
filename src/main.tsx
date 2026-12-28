@@ -1,0 +1,46 @@
+import "@fontsource/barlow-condensed/latin-600.css";
+import "@fontsource-variable/inter/index.css";
+import "./styles/global.css";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { GroupLayout, Home, RequireUser } from "./app/GroupLayout";
+import { AttendanceScreen } from "./features/games/AttendanceScreen";
+import { ConfigureGame, NewGame } from "./features/games/ConfigureScreen";
+import { GameLayout } from "./features/games/GameLayout";
+import { GamesScreen } from "./features/games/GamesScreen";
+import { GroupsScreen, NewGroupScreen } from "./features/groups/GroupsScreen";
+import { EditPlayer, NewPlayer } from "./features/players/PlayerForm";
+import { PlayersScreen } from "./features/players/PlayersScreen";
+import { PublicScreen } from "./features/public/PublicScreen";
+import { SignInScreen } from "./features/session/SignInScreen";
+import { TeamsScreen } from "./features/teams/TeamsScreen";
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/entrar" element={<SignInScreen />} />
+        <Route path="/j/:slug" element={<PublicScreen />} />
+        <Route element={<RequireUser />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/grupos" element={<GroupsScreen />} />
+          <Route path="/grupos/novo" element={<NewGroupScreen />} />
+          <Route path="/g/:groupId" element={<GroupLayout />}>
+            <Route path="jogadores" element={<PlayersScreen />} />
+            <Route path="jogadores/novo" element={<NewPlayer />} />
+            <Route path="jogadores/:playerId" element={<EditPlayer />} />
+            <Route path="jogos" element={<GamesScreen />} />
+            <Route path="jogos/novo" element={<NewGame />} />
+            <Route path="jogos/:gameId" element={<GameLayout />}>
+              <Route path="configurar" element={<ConfigureGame />} />
+              <Route path="presenca" element={<AttendanceScreen />} />
+              <Route path="times" element={<TeamsScreen />} />
+            </Route>
+          </Route>
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  </StrictMode>,
+);
