@@ -1,0 +1,29 @@
+.list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.create {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  margin: 24px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.form {
+  display: grid;
+  gap: 20px;
+}
+
+.submit {
+  display: flex;
+}
