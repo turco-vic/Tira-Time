@@ -14,7 +14,7 @@ import { useGame } from "../games/GameLayout";
 import { outsideTeams } from "../teams/useTeams";
 import { canShareFiles, shareFile } from "./shareFile";
 import styles from "./ShareScreen.module.css";
-import { renderTeamsImage, type ImageFormat } from "./teamsImage";
+import { renderTeamsImage, type ImageFormat, type ImageTheme } from "./teamsImage";
 
 export function ShareScreen() {
   const { game } = useGame();
@@ -26,6 +26,7 @@ function Share({ result }: { result: DrawResult }) {
   const { game } = useGame();
   const { config } = sport;
   const [format, setFormat] = useState<ImageFormat>("field");
+  const [theme, setTheme] = useState<ImageTheme>("light");
   const [showOverall, setShowOverall] = useState(false);
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +42,7 @@ function Share({ result }: { result: DrawResult }) {
     setError(null);
     renderTeamsImage({
       format,
+      theme,
       showOverall,
       groupName: group.name,
       date: formatGameDate(game.startsAt),
@@ -64,7 +66,7 @@ function Share({ result }: { result: DrawResult }) {
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [format, showOverall, game, result, group.name, config, link]);
+  }, [format, theme, showOverall, game, result, group.name, config, link]);
 
   async function copy() {
     const text = shareText({
@@ -98,6 +100,15 @@ function Share({ result }: { result: DrawResult }) {
             { id: "list", label: "Lista" },
           ]}
           onChange={setFormat}
+        />
+        <Segmented
+          label="Cores"
+          value={theme}
+          options={[
+            { id: "light", label: "Claro" },
+            { id: "dark", label: "Escuro" },
+          ]}
+          onChange={setTheme}
         />
         <button type="button" className={styles.eye} aria-label="Mostrar overall" aria-pressed={showOverall} onClick={() => setShowOverall(!showOverall)}>
           {showOverall ? <EyeIcon /> : <EyeOffIcon />}

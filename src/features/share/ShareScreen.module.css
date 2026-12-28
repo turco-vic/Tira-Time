@@ -1,8 +1,18 @@
 .controls {
   display: grid;
-  grid-template-columns: 1fr 48px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px;
   gap: 8px;
   margin-top: 4px;
+}
+
+@media (max-width: 350px) {
+  .controls {
+    gap: 4px;
+  }
+
+  .controls button {
+    font-size: 12px;
+  }
 }
 
 .eye {

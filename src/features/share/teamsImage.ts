@@ -6,6 +6,7 @@ export type ImageFormat = "field" | "list";
 type Person = { name: string; overall: number | string };
 export type ImageInput = {
   format: ImageFormat;
+  theme: ImageTheme;
   showOverall: boolean;
   groupName: string;
   date: string;
@@ -28,12 +29,14 @@ const POST = 1350;
 /** O Safari do iPhone não cria imagens maiores que isto. */
 const MAX_PIXELS = 16_000_000;
 
-// Sempre as cores do tema claro: a imagem é vista fora do app, muitas vezes no sol.
-const BG = "#f3f4f2";
-const TEXT = "#171917";
-const MUTED = "#5c625d";
-const LINE = "#d9dcd7";
-const TURF = "#2f7340";
+// As mesmas cores do app em cada tema.
+const THEMES = {
+  light: { bg: "#f3f4f2", text: "#171917", muted: "#5c625d", line: "#d9dcd7", turf: "#2f7340" },
+  dark: { bg: "#111311", text: "#eceeeb", muted: "#9ba29c", line: "#2b2f2c", turf: "#255a33" },
+};
+export type ImageTheme = keyof typeof THEMES;
+type Colors = (typeof THEMES)[ImageTheme];
+const DARK_BIB = "#171917";
 const TURF_LINE = "rgb(255 255 255 / 32%)";
 const WHITE = "#ffffff";
 
@@ -42,10 +45,10 @@ const body = (size: number, weight = 400) => `${weight} ${size}px "Inter Variabl
 
 type Ctx = CanvasRenderingContext2D;
 type Box = { x: number; y: number; w: number; h: number };
-type TextOptions = { font: string; color?: string; align?: CanvasTextAlign };
+type TextOptions = { font: string; color: string; align?: CanvasTextAlign };
 
 /** `y` é o meio da linha. */
-function write(ctx: Ctx, text: string, x: number, y: number, { font, color = TEXT, align = "left" }: TextOptions) {
+function write(ctx: Ctx, text: string, x: number, y: number, { font, color, align = "left" }: TextOptions) {
   ctx.font = font;
   ctx.fillStyle = color;
   ctx.textAlign = align;
@@ -70,12 +73,12 @@ function fit(ctx: Ctx, text: string, max: number, size: number, font: (size: num
 }
 
 /** Título e nomes, em quantas linhas precisar. Devolve a altura; sem `y`, só mede. */
-function people(ctx: Ctx, title: string, list: Person[], showOverall: boolean, y?: number): number {
+function people(ctx: Ctx, title: string, list: Person[], showOverall: boolean, color: string, y?: number): number {
   if (!list.length) return 0;
   const lineHeight = 46;
   ctx.font = display(40);
   const start = PAD + ctx.measureText(title).width + 24;
-  if (y !== undefined) write(ctx, title, PAD, y + lineHeight / 2, { font: display(40) });
+  if (y !== undefined) write(ctx, title, PAD, y + lineHeight / 2, { font: display(40), color });
   let x = start;
   let line = 0;
   list.forEach((p, i) => {
@@ -88,7 +91,7 @@ function people(ctx: Ctx, title: string, list: Person[], showOverall: boolean, y
     }
     if (y !== undefined) {
       const fitted = fit(ctx, text, WIDTH - PAD - x, 32, body);
-      write(ctx, fitted.text, x, y + (line + 0.5) * lineHeight, { font: fitted.font });
+      write(ctx, fitted.text, x, y + (line + 0.5) * lineHeight, { font: fitted.font, color });
     }
     x += width + 10;
   });
@@ -96,7 +99,7 @@ function people(ctx: Ctx, title: string, list: Person[], showOverall: boolean, y
 }
 
 /** Os mesmos desenhos da tela. Com `half`, só a metade de baixo. */
-function pitch(ctx: Ctx, field: ImageInput["field"], box: Box, half: boolean) {
+function pitch(ctx: Ctx, { field, theme }: ImageInput, box: Box, half: boolean) {
   const inset = 16;
   const clip = { x: box.x + inset, y: box.y + (half ? 0 : inset), w: box.w - 2 * inset, h: box.h - (half ? 1 : 2) * inset };
   const height = half ? clip.h * 2 : clip.h;
@@ -106,7 +109,7 @@ function pitch(ctx: Ctx, field: ImageInput["field"], box: Box, half: boolean) {
   const radius = Math.sqrt((clip.w ** 2 + height ** 2) / (field.width ** 2 + field.height ** 2));
 
   ctx.save();
-  ctx.fillStyle = TURF;
+  ctx.fillStyle = THEMES[theme].turf;
   ctx.fillRect(box.x, box.y, box.w, box.h);
   ctx.beginPath();
   // Folga para o traço da borda não sair pela metade.
@@ -161,7 +164,7 @@ function lineup(ctx: Ctx, input: ImageInput, team: TeamView, { box, flip, dark, 
     const near = places.filter((p) => p !== place && Math.abs(p.y - y) < group * 0.8).map((p) => Math.abs(p.x - x) - 12);
     const room = Math.min(...near, 2 * Math.min(x - box.x, box.x + box.w - x) - 12);
     const cy = y - (nameHeight + noteSize) / 2;
-    const bib = dark ? TEXT : WHITE;
+    const bib = dark ? DARK_BIB : WHITE;
 
     ctx.beginPath();
     ctx.arc(x, cy, circle / 2 - (player ? 0 : 2), 0, 2 * Math.PI);
@@ -170,7 +173,7 @@ function lineup(ctx: Ctx, input: ImageInput, team: TeamView, { box, flip, dark, 
       ctx.fill();
       const inside = showOverall ? String(shownOverall(player, view.overall)) : view.label;
       const fitted = fit(ctx, inside, circle * 0.8, Math.round(circle * (showOverall ? 0.6 : 0.42)), display);
-      write(ctx, fitted.text, x, cy, { font: fitted.font, color: dark ? WHITE : TEXT, align: "center" });
+      write(ctx, fitted.text, x, cy, { font: fitted.font, color: dark ? WHITE : DARK_BIB, align: "center" });
     } else {
       ctx.strokeStyle = "rgb(255 255 255 / 60%)";
       ctx.lineWidth = 3;
@@ -190,9 +193,10 @@ function lineup(ctx: Ctx, input: ImageInput, team: TeamView, { box, flip, dark, 
   }
 }
 
-function teamTitle(ctx: Ctx, team: TeamView, showOverall: boolean, { x, y, w, h }: Box) {
-  write(ctx, team.name, x, y + h / 2, { font: display(44) });
-  if (showOverall) write(ctx, String(team.overall), x + w, y + h / 2, { font: display(48), align: "right" });
+function teamTitle(ctx: Ctx, team: TeamView, { showOverall, theme }: ImageInput, { x, y, w, h }: Box) {
+  const { text: color } = THEMES[theme];
+  write(ctx, team.name, x, y + h / 2, { font: display(44), color });
+  if (showOverall) write(ctx, String(team.overall), x + w, y + h / 2, { font: display(48), color, align: "right" });
 }
 
 const TITLE = 72;
@@ -207,7 +211,7 @@ function fieldLayout({ teams }: ImageInput) {
 }
 
 function drawField(ctx: Ctx, input: ImageInput, y: number, height: number) {
-  const { teams, field, showOverall } = input;
+  const { teams } = input;
   const crowded = teams.some((t) => t.slots.length > 8);
   const { cols, rows } = fieldLayout(input);
   const [first, second] = teams;
@@ -216,9 +220,9 @@ function drawField(ctx: Ctx, input: ImageInput, y: number, height: number) {
     const box = { x: 0, y: y + TITLE, w: WIDTH, h: height - 2 * TITLE };
     const half = box.h / 2;
     const sizes = crowded ? { circle: 72, name: 36 } : { circle: 88, name: 40 };
-    teamTitle(ctx, first, showOverall, { ...inner, y });
-    teamTitle(ctx, second, showOverall, { ...inner, y: y + height - TITLE });
-    pitch(ctx, field, box, false);
+    teamTitle(ctx, first, input, { ...inner, y });
+    teamTitle(ctx, second, input, { ...inner, y: y + height - TITLE });
+    pitch(ctx, input, box, false);
     lineup(ctx, input, first, { box: { ...box, h: half }, flip: true, dark: false, ...sizes });
     lineup(ctx, input, second, { box: { ...box, y: box.y + half, h: half }, flip: false, dark: true, ...sizes });
     return;
@@ -233,9 +237,9 @@ function drawField(ctx: Ctx, input: ImageInput, y: number, height: number) {
     const top = y + Math.floor(i / cols) * rowHeight;
     const left = col === 0 ? PAD : x + 16;
     const right = cols === 1 || col === 1 ? WIDTH - PAD : x + w - 16;
-    teamTitle(ctx, team, showOverall, { x: left, y: top, w: right - left, h: TITLE });
+    teamTitle(ctx, team, input, { x: left, y: top, w: right - left, h: TITLE });
     const box = { x, y: top + TITLE, w, h: rowHeight - TITLE };
-    pitch(ctx, field, box, true);
+    pitch(ctx, input, box, true);
     lineup(ctx, input, team, { box, flip: false, dark: i % 2 === 1, ...sizes });
   });
 }
@@ -251,6 +255,7 @@ function listLayout({ teams }: ImageInput) {
 
 function drawList(ctx: Ctx, input: ImageInput, y: number, rowHeight: number) {
   const { cols, lines } = listLayout(input);
+  const colors: Colors = THEMES[input.theme];
   const { showOverall } = input;
   const gap = 40;
   const w = (WIDTH - 2 * PAD - gap * (cols - 1)) / cols;
@@ -261,28 +266,28 @@ function drawList(ctx: Ctx, input: ImageInput, y: number, rowHeight: number) {
   input.teams.forEach((team, i) => {
     const x = PAD + (i % cols) * (w + gap);
     const top = y + Math.floor(i / cols) * (TITLE + lines * rowHeight + LIST_GAP);
-    teamTitle(ctx, team, showOverall, { x, y: top, w, h: TITLE });
+    teamTitle(ctx, team, input, { x, y: top, w, h: TITLE });
     team.slots.forEach((view, row) => {
       const lineY = top + TITLE + row * rowHeight;
       const middle = lineY + rowHeight / 2;
-      ctx.fillStyle = LINE;
+      ctx.fillStyle = colors.line;
       ctx.fillRect(x, lineY, w, 2);
-      write(ctx, view.label, x, middle, { font: body(labelSize), color: MUTED });
+      write(ctx, view.label, x, middle, { font: body(labelSize), color: colors.muted });
       const { player } = view;
       let room = w - labelWidth - (showOverall ? 50 : 0);
       if (view.rotating && player) {
         ctx.font = body(labelSize);
         const text = "rodízio";
         room -= ctx.measureText(text).width + 12;
-        write(ctx, text, x + w - (showOverall ? 50 : 0), middle, { font: body(labelSize), color: MUTED, align: "right" });
+        write(ctx, text, x + w - (showOverall ? 50 : 0), middle, { font: body(labelSize), color: colors.muted, align: "right" });
       }
       ctx.font = body(size, 500);
       let name = player?.name ?? "vazio";
       if (player && ctx.measureText(name).width > room) name = input.shortNames.get(player.id) ?? name;
       const fitted = fit(ctx, name, room, size, (s) => body(s, 500));
-      write(ctx, fitted.text, x + labelWidth, middle, { font: fitted.font, color: player ? TEXT : MUTED });
+      write(ctx, fitted.text, x + labelWidth, middle, { font: fitted.font, color: player ? colors.text : colors.muted });
       if (showOverall && player) {
-        write(ctx, String(shownOverall(player, view.overall)), x + w, middle, { font: display(size + 6), align: "right" });
+        write(ctx, String(shownOverall(player, view.overall)), x + w, middle, { font: display(size + 6), color: colors.text, align: "right" });
       }
     });
   });
@@ -291,6 +296,7 @@ function drawList(ctx: Ctx, input: ImageInput, y: number, rowHeight: number) {
 /** Desenha os times e devolve um PNG. Tudo acontece no navegador. */
 export async function renderTeamsImage(input: ImageInput): Promise<Blob> {
   const { groupName, date, location, fixed, reserves, showOverall, link } = input;
+  const colors = THEMES[input.theme];
   const letters = [groupName, location, ...input.teams.flatMap((t) => t.slots.map((s) => s.player?.name)), ...fixed.people.map((p) => p.name), ...reserves.map((p) => p.name)].join("");
   await Promise.all([display(40), body(32), body(32, 500), body(32, 600)].map((font) => document.fonts.load(font, `Aã${letters}`)));
 
@@ -299,8 +305,8 @@ export async function renderTeamsImage(input: ImageInput): Promise<Blob> {
   if (!ctx) throw new Error("Este navegador não conseguiu criar a imagem.");
 
   const headerHeight = PAD + 48 + 96 + (location ? 48 : 0) + 24;
-  const fixedHeight = people(ctx, fixed.title, fixed.people, showOverall);
-  const reservesHeight = people(ctx, "Reservas", reserves, showOverall);
+  const fixedHeight = people(ctx, fixed.title, fixed.people, showOverall, colors.text);
+  const reservesHeight = people(ctx, "Reservas", reserves, showOverall, colors.text);
   const top = headerHeight + (fixedHeight && fixedHeight + 20);
   const bottom = (reservesHeight && reservesHeight + 28) + 112;
   let height: number;
@@ -322,22 +328,22 @@ export async function renderTeamsImage(input: ImageInput): Promise<Blob> {
   canvas.width = Math.floor(WIDTH * scale);
   canvas.height = Math.floor(height * scale);
   ctx.scale(scale, scale);
-  ctx.fillStyle = BG;
+  ctx.fillStyle = colors.bg;
   ctx.fillRect(0, 0, WIDTH, height);
 
   const inner = WIDTH - 2 * PAD;
   const group = fit(ctx, groupName, inner, 34, (s) => body(s, 500));
-  write(ctx, group.text, PAD, PAD + 20, { font: group.font, color: MUTED });
-  write(ctx, date, PAD, PAD + 48 + 46, { font: display(92) });
+  write(ctx, group.text, PAD, PAD + 20, { font: group.font, color: colors.muted });
+  write(ctx, date, PAD, PAD + 48 + 46, { font: display(92), color: colors.text });
   if (location) {
     const place = fit(ctx, location, inner, 34, body);
-    write(ctx, place.text, PAD, PAD + 48 + 96 + 24, { font: place.font, color: MUTED });
+    write(ctx, place.text, PAD, PAD + 48 + 96 + 24, { font: place.font, color: colors.muted });
   }
-  people(ctx, fixed.title, fixed.people, showOverall, headerHeight);
+  people(ctx, fixed.title, fixed.people, showOverall, colors.text, headerHeight);
   draw();
-  people(ctx, "Reservas", reserves, showOverall, height - bottom + 28);
-  write(ctx, "Tira Time", PAD, height - 52, { font: display(32), color: MUTED });
-  write(ctx, link, WIDTH - PAD, height - 52, { font: body(24), color: MUTED, align: "right" });
+  people(ctx, "Reservas", reserves, showOverall, colors.text, height - bottom + 28);
+  write(ctx, "Tira Time", PAD, height - 52, { font: display(32), color: colors.muted });
+  write(ctx, link, WIDTH - PAD, height - 52, { font: body(24), color: colors.muted, align: "right" });
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Não foi possível criar a imagem."))), "image/png"),
