@@ -1,0 +1,97 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f3f4f2;
+  --text: #171917;
+  --muted: #5c625d;
+  --line: #d9dcd7;
+  --control: #e4e7e2;
+  --focus: #2c7a3d;
+  --turf: #2f7340;
+  --nav: #1a201b;
+  --nav-active: #38423a;
+  --nav-text: #b4bcb5;
+
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --body: "Inter Variable", system-ui, sans-serif;
+
+  --gutter: 16px;
+  --nav-height: 72px;
+  --nav-gap: max(12px, env(safe-area-inset-bottom));
+  /* Altura total ocupada pela barra, para o conteúdo nunca ficar embaixo dela. */
+  --nav-space: calc(var(--nav-height) + var(--nav-gap) + 8px);
+  --actions-space: calc(1px + 8px + 44px + var(--nav-space));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111311;
+    --text: #eceeeb;
+    --muted: #9ba29c;
+    --line: #2b2f2c;
+    --control: #242925;
+    --focus: #6bbd7b;
+    --turf: #255a33;
+    --nav: #262d28;
+    --nav-active: #434e46;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/1.4 var(--body);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+input[type="range"] {
+  accent-color: var(--text);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

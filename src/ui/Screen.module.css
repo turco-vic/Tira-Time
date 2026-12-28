@@ -1,0 +1,38 @@
+.screen {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 4px) var(--gutter) calc(var(--actions-space) + 24px);
+}
+
+.title {
+  margin: 8px 0 16px;
+  font-size: 34px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin-left: -6px;
+  padding-right: 8px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.error,
+.loading {
+  padding: 24px 0;
+}
+
+/* Só aparece se demorar, para não piscar. */
+.loading {
+  color: var(--muted);
+  animation: appear 0s 0.5s both;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
