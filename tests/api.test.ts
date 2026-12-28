@@ -273,6 +273,8 @@ test("apelido: opcional, some quando vazio e aparece no jogo e no link público"
   assert.equal((await ana("PATCH", url, { nickname: null })).body.nickname, null);
 
   const game = (await ana("POST", `${path}/games`, gameBody(all.map((p) => p.id)))).body;
+  const inGame = game.players.map((p: { name: string; nickname: string | null }) => [p.name, p.nickname]);
+  assert.deepEqual(inGame.sort(), [["Carlos Souza", null], ["Davi Melo", null], ["José Roberto", "Beto"], ["João Pedro", null]].sort(), "o app recebe nome e apelido de quem está no jogo");
   await ana("POST", `${path}/games/${game.id}/draw`);
   const page = await api.anonymous("GET", `/public/games/${game.publicSlug}`);
   const shown = page.body.teams.flatMap((t: { slots: { player: string | null }[] }) => t.slots).flatMap((s: { player: string | null }) => s.player ?? []);
