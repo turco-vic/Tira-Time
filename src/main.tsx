@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { analyticsUrl } from "./app/analyticsUrl";
 import { GroupLayout, Home, RequireUser } from "./app/GroupLayout";
+import { startUpdates, UpdateOnNavigate } from "./app/updates";
 import { AttendanceScreen } from "./features/games/AttendanceScreen";
 import { ConfigureGame, NewGame } from "./features/games/ConfigureScreen";
 import { GameLayout } from "./features/games/GameLayout";
@@ -19,9 +20,12 @@ import { ForgotPasswordScreen, NewPasswordScreen } from "./features/session/Pass
 import { SignInScreen, SignUpScreen } from "./features/session/SignInScreen";
 import { TeamsScreen } from "./features/teams/TeamsScreen";
 
+startUpdates();
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
+      <UpdateOnNavigate />
       <Routes>
         <Route path="/entrar" element={<SignInScreen />} />
         <Route path="/criar-conta" element={<SignUpScreen />} />

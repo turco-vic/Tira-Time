@@ -3,9 +3,8 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 const pwa = VitePWA({
-  // A versão nova assume sozinha e aparece na próxima abertura, sem recarregar a tela em uso.
   registerType: "autoUpdate",
-  injectRegister: "script-defer",
+  injectRegister: false, // src/app/updates.ts registra e decide quando recarregar
   manifest: {
     id: "/",
     name: "Tira Time",
@@ -26,6 +25,9 @@ const pwa = VitePWA({
     ],
   },
   workbox: {
+    // Sem isto, a versão nova só assume quando todas as janelas do app são fechadas.
+    skipWaiting: true,
+    clientsClaim: true,
     // Só arquivos do app. Sem runtimeCaching, nenhuma resposta da API é guardada.
     globPatterns: ["**/*.{html,js,css,svg}", "assets/*-latin-*.woff2"],
     navigateFallback: "/index.html",

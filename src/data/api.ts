@@ -15,6 +15,8 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
       method,
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      // Trocar de tela ou recarregar não cancela o que está sendo salvo.
+      keepalive: method !== "GET",
     });
   } catch {
     throw new RepositoryError("Sem conexão. Tente de novo.");
@@ -27,6 +29,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (response.status === 401) throw new NotSignedIn("Entre de novo para continuar.");
   if (response.status === 404) throw new NotFound("Não encontrado.");
   const { error } = await response.json().catch(() => ({ error: null }));
+  if (response.status === 400 && String(error).startsWith("Dados inválidos")) {
+    throw new RepositoryError("O app não aceitou esses dados. Feche, abra de novo e tente outra vez.");
+  }
   const known = response.status < 500 && typeof error === "string";
   throw new RepositoryError(known ? error : "Algo deu errado. Tente de novo.");
 }

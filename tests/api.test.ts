@@ -100,6 +100,22 @@ test("jogador: valida, edita e arquiva", async () => {
   assert.equal((await ana("PATCH", `${url}/abc`, { name: "X" })).status, 404);
 });
 
+test("cria jogador com cada nota da escala do seed, lida da API como a tela faz", async () => {
+  const { path } = await newGroup(ana, 0);
+  const { ratingScale, attributes } = (await ana("GET", "/sports")).body[0].config;
+  const rated = (value: number) => ({ ...playerBody("Zé"), ratings: Object.fromEntries(attributes.map((a: { id: string }) => [a.id, value])) });
+  assert.deepEqual([ratingScale.min, ratingScale.max, ratingScale.initial, ratingScale.labels.length], [1, 5, 3, 5]);
+  for (let value = ratingScale.min; value <= ratingScale.max; value++) {
+    const created = await ana("POST", `${path}/players`, rated(value));
+    assert.equal(created.status, 201, created.text);
+    assert.deepEqual(created.body.ratings, rated(value).ratings);
+  }
+  for (const value of [ratingScale.min - 1, ratingScale.max + 1]) {
+    const refused = await ana("POST", `${path}/players`, rated(value));
+    assert.deepEqual([refused.status, refused.body.error], [400, "Dados inválidos: ratings.vel"]);
+  }
+});
+
 test("jogo: cria, sorteia, troca e mostra no link público sem notas", async () => {
   const { path, ids } = await newGroup(ana);
   const created = await ana("POST", `${path}/games`, gameBody(ids));
