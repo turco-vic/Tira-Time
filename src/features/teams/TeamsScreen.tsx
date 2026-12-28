@@ -75,7 +75,7 @@ function Teams({ result }: { result: DrawResult }) {
     <main className={`${styles.screen} ${choosesPair ? styles.withPair : ""}`}>
       <header className={styles.header}>
         <div className={styles.top}>
-          <BackLink to="../presenca" label="Presença" />
+          <BackLink to="../configurar" label="Configurar" />
           <ViewSwitch
             value={view}
             onChange={(next) => {

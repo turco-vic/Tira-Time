@@ -18,10 +18,14 @@ export function GameLayout() {
   return <Outlet context={{ game: data, setGame: set } satisfies Context} />;
 }
 
-export type Step = "configurar" | "presenca" | "times";
+/** Mínimo para um time existir no sorteio. A API usa o mesmo número. */
+export const MIN_PER_TEAM = 2;
+
+export type Step = "dados" | "presenca" | "configurar" | "times";
 const steps: { id: Step; label: string }[] = [
-  { id: "configurar", label: "Configurar" },
+  { id: "dados", label: "Jogo" },
   { id: "presenca", label: "Presença" },
+  { id: "configurar", label: "Configurar" },
   { id: "times", label: "Times" },
 ];
 

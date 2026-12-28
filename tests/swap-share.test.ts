@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatGameDate, fromInputs, toInputs } from "../src/domain/formatDate.js";
+import { brToIso, formatGameDate, fromInputs, isoToBr, isTime, maskDate, maskTime, toInputs, weekday } from "../src/domain/formatDate.js";
 import { viewTeam } from "../src/domain/overall.js";
 import { shareText } from "../src/domain/shareText.js";
 import { isValidResult, swapPlayers } from "../src/domain/swap.js";
@@ -104,4 +104,14 @@ https://app.example.com/j/abc`);
 test("campos de data e hora usam Brasília nos dois sentidos", () => {
   assert.equal(fromInputs("2026-12-30", "20:00"), "2026-12-30T23:00:00.000Z");
   assert.deepEqual(toInputs("2026-12-31T01:30:00Z"), { date: "2026-12-30", time: "22:30" });
+});
+
+test("data dd/mm/aaaa e hora de 24h, enquanto digita e depois", () => {
+  assert.deepEqual(["3", "30", "301", "30122026", "30/12/20269", "5/1"].map(maskDate), ["3", "30", "30/1", "30/12/2026", "30/12/2026", "05/1"]);
+  assert.deepEqual(["2", "20", "200", "2000", "8:00", "08:00 PM"].map(maskTime), ["2", "20", "20:0", "20:00", "08:00", "08:00"]);
+  assert.equal(brToIso("30/12/2026"), "2026-12-30");
+  assert.equal(isoToBr("2026-12-30"), "30/12/2026");
+  for (const bad of ["31/02/2026", "12/30/2026", "30/12/26", ""]) assert.equal(brToIso(bad), null, bad);
+  assert.deepEqual(["20:00", "00:00", "23:59", "24:00", "20:60", "8:00"].map(isTime), [true, true, true, false, false, false]);
+  assert.equal(weekday("2026-12-30"), "quarta-feira");
 });

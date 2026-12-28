@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router";
 import { GroupSwitch, useGroup } from "../../app/GroupLayout";
 import { InstallHint } from "../../app/InstallHint";
-import { games } from "../../data";
+import { games, players } from "../../data";
 import type { GameSummary } from "../../data/repositories";
 import { useData } from "../../data/useData";
 import { formatGameDate } from "../../domain/formatDate";
@@ -19,7 +19,9 @@ export function GamesScreen() {
   const { group, sport } = useGroup();
   const navigate = useNavigate();
   const { data, error } = useData(`games:${group.id}`, () => games.list(group.id));
-  if (!data) return <Status error={error} />;
+  const roster = useData(`players:${group.id}`, () => players.list(group.id));
+  if (!data || !roster.data) return <Status error={error ?? roster.error} />;
+  const noPlayers = roster.data.length === 0;
 
   const format = (g: GameSummary) => `${sport.config.fieldTypes.find((f) => f.id === g.fieldTypeId)?.name ?? ""} ${g.playersPerTeam}`;
   const limit = Date.now() - ONGOING_MS;
@@ -46,7 +48,11 @@ export function GamesScreen() {
 
   return (
     <Screen title="Jogos" top={<GroupSwitch />}>
-      {data.length === 0 && <p className={styles.meta}>Nenhum jogo ainda.</p>}
+      {noPlayers ? (
+        <p className={styles.meta}>Cadastre os jogadores primeiro.</p>
+      ) : (
+        data.length === 0 && <p className={styles.meta}>Nenhum jogo ainda.</p>
+      )}
       {next && (
         <Link to={target(next)} className={styles.next}>
           <span>Próximo jogo</span>
@@ -62,9 +68,15 @@ export function GamesScreen() {
       {list("Anteriores", past)}
       <InstallHint />
       <ActionBar>
-        <Button variant="primary" onClick={() => navigate("novo")}>
-          Novo jogo
-        </Button>
+        {noPlayers ? (
+          <Button variant="primary" onClick={() => navigate(`/g/${group.id}/jogadores`)}>
+            Ir para Jogadores
+          </Button>
+        ) : (
+          <Button variant="primary" onClick={() => navigate("novo")}>
+            Novo jogo
+          </Button>
+        )}
       </ActionBar>
     </Screen>
   );

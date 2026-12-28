@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, type NavigateOptions } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { players } from "../../data";
 import { NotFound, type PlayerInput } from "../../data/repositories";
@@ -11,7 +11,17 @@ import { RatingBar } from "../../ui/RatingBar";
 import { Screen, Status } from "../../ui/Screen";
 import styles from "./PlayerForm.module.css";
 
+type Return = { to: string; label: string; state?: (saved: RatedPlayer) => NavigateOptions["state"] };
+
 export const NewPlayer = () => <PlayerForm />;
+
+/** Aberto pela presença: volta para ela com o jogador novo marcado. */
+export function NewPlayerForGame() {
+  const { group } = useGroup();
+  const { gameId } = useParams();
+  const to = `/g/${group.id}/jogos/${gameId}/presenca`;
+  return <PlayerForm back={{ to, label: "Presença", state: (saved) => ({ created: saved.id }) }} />;
+}
 
 export function EditPlayer() {
   const { group } = useGroup();
@@ -22,8 +32,9 @@ export function EditPlayer() {
   return player ? <PlayerForm key={player.id} player={player} /> : <Status error={new NotFound("Jogador não encontrado.")} />;
 }
 
-function PlayerForm({ player }: { player?: RatedPlayer }) {
+function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
   const { group, sport } = useGroup();
+  const returnTo: Return = back ?? { to: `/g/${group.id}/jogadores`, label: "Jogadores" };
   const { attributes, positions, ratingScale } = sport.config;
   const navigate = useNavigate();
   const [name, setName] = useState(player?.name ?? "");
@@ -37,12 +48,12 @@ function PlayerForm({ player }: { player?: RatedPlayer }) {
   const [removing, setRemoving] = useState(false);
   const options = positions.map((p) => ({ id: p.id, label: p.abbr }));
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<RatedPlayer | void>) {
     setBusy(true);
     setError(null);
     try {
-      await action();
-      navigate(`/g/${group.id}/jogadores`, { replace: true });
+      const saved = await action();
+      navigate(returnTo.to, { replace: true, state: saved && returnTo.state?.(saved) });
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -62,7 +73,7 @@ function PlayerForm({ player }: { player?: RatedPlayer }) {
   }
 
   return (
-    <Screen back={{ to: `/g/${group.id}/jogadores`, label: "Jogadores" }}>
+    <Screen back={{ to: returnTo.to, label: returnTo.label }}>
       <div className={styles.head}>
         <Labeled label="Nome">
           <input value={name} maxLength={60} autoComplete="off" autoCapitalize="words" onChange={(e) => setName(e.target.value)} />

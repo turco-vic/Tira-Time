@@ -9,11 +9,12 @@ import { analyticsUrl } from "./app/analyticsUrl";
 import { GroupLayout, Home, RequireUser } from "./app/GroupLayout";
 import { startUpdates, UpdateOnNavigate } from "./app/updates";
 import { AttendanceScreen } from "./features/games/AttendanceScreen";
-import { ConfigureGame, NewGame } from "./features/games/ConfigureScreen";
+import { ConfigureGame } from "./features/games/ConfigureScreen";
+import { EditDetails, NewGame } from "./features/games/DetailsScreen";
 import { GameLayout } from "./features/games/GameLayout";
 import { GamesScreen } from "./features/games/GamesScreen";
 import { GroupsScreen, NewGroupScreen } from "./features/groups/GroupsScreen";
-import { EditPlayer, NewPlayer } from "./features/players/PlayerForm";
+import { EditPlayer, NewPlayer, NewPlayerForGame } from "./features/players/PlayerForm";
 import { PlayersScreen } from "./features/players/PlayersScreen";
 import { PublicScreen } from "./features/public/PublicScreen";
 import { ForgotPasswordScreen, NewPasswordScreen } from "./features/session/PasswordResetScreens";
@@ -43,8 +44,10 @@ createRoot(document.getElementById("root")!).render(
             <Route path="jogos" element={<GamesScreen />} />
             <Route path="jogos/novo" element={<NewGame />} />
             <Route path="jogos/:gameId" element={<GameLayout />}>
-              <Route path="configurar" element={<ConfigureGame />} />
+              <Route path="dados" element={<EditDetails />} />
               <Route path="presenca" element={<AttendanceScreen />} />
+              <Route path="presenca/novo-jogador" element={<NewPlayerForGame />} />
+              <Route path="configurar" element={<ConfigureGame />} />
               <Route path="times" element={<TeamsScreen />} />
             </Route>
           </Route>

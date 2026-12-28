@@ -2,141 +2,91 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { games } from "../../data";
-import { DrawWouldBeLost, type GameDetails, type GameSettings } from "../../data/repositories";
-import { useData } from "../../data/useData";
+import { DrawWouldBeLost } from "../../data/repositories";
 import { formationsFor } from "../../domain/formations";
-import { fromInputs, toInputs } from "../../domain/formatDate";
-import type { DrawMode, SportConfig } from "../../domain/types";
-import { ActionBar, Button, Chips, Confirm, Labeled, Section, Segmented, Stepper } from "../../ui/controls";
-import { BackLink, Screen, Status } from "../../ui/Screen";
-import { GameSteps, useGame } from "./GameLayout";
+import { countFixed, describeSetup, MAX_TEAMS, MIN_TEAMS, suggestSetup } from "../../domain/suggestGame";
+import type { DrawMode } from "../../domain/types";
+import { ActionBar, Button, Chips, Confirm, Section, Segmented, Stepper } from "../../ui/controls";
+import { Screen } from "../../ui/Screen";
 import styles from "./ConfigureScreen.module.css";
-
-const DAY = 24 * 60 * 60 * 1000;
-const MAX_TEAMS = 8;
-
-/** Repete o último jogo na semana seguinte. Sem nenhum, começa com o padrão do esporte. */
-function suggest(config: SportConfig, last?: GameSettings & { formation: { id: string } }): GameSettings & { formationId?: string } {
-  const field = config.fieldTypes.find((f) => f.id === last?.fieldTypeId) ?? config.fieldTypes[0]!;
-  if (!last || field.id !== last.fieldTypeId) {
-    const today = toInputs(new Date()).date;
-    return {
-      startsAt: fromInputs(today, "20:00"),
-      location: null,
-      fieldTypeId: field.id,
-      playersPerTeam: field.defaultPlayers,
-      teamCount: 2,
-      drawMode: "balanced",
-    };
-  }
-  let next = new Date(last.startsAt).getTime() + 7 * DAY;
-  while (next < Date.now()) next += 7 * DAY;
-  return { ...last, startsAt: new Date(next).toISOString(), formationId: last.formation.id };
-}
-
-export function NewGame() {
-  const { group, sport } = useGroup();
-  const { data, error } = useData(`games:${group.id}`, () => games.list(group.id));
-  if (!data) return <Status error={error} />;
-  return <ConfigureForm initial={suggest(sport.config, data[0])} />;
-}
+import { GameSteps, MIN_PER_TEAM, useGame } from "./GameLayout";
 
 export function ConfigureGame() {
-  const { game, setGame } = useGame();
-  return <ConfigureForm initial={{ ...game, formationId: game.formation.id }} game={game} setGame={setGame} />;
+  const { game } = useGame();
+  // Mudou quem vem: a sugestão é refeita.
+  return <ConfigureForm key={game.players.map((p) => p.id).join()} />;
 }
 
-type Props = {
-  initial: GameSettings & { formationId?: string };
-  game?: GameDetails;
-  setGame?: (game: GameDetails) => void;
-};
-
-function ConfigureForm({ initial, game, setGame }: Props) {
+function ConfigureForm() {
   const { group, sport } = useGroup();
+  const { game, setGame } = useGame();
   const { fieldTypes } = sport.config;
   const navigate = useNavigate();
-  const [when, setWhen] = useState(() => toInputs(initial.startsAt));
-  const [location, setLocation] = useState(initial.location ?? "");
-  const [fieldTypeId, setFieldTypeId] = useState(initial.fieldTypeId);
-  const [playersPerTeam, setPlayersPerTeam] = useState(initial.playersPerTeam);
-  const [chosenFormation, setChosenFormation] = useState(initial.formationId);
-  const [teamCount, setTeamCount] = useState(initial.teamCount);
-  const [drawMode, setDrawMode] = useState<DrawMode>(initial.drawMode);
+  const present = game.players.length;
+  const fixed = countFixed(sport.config, game.players);
+  const suggestFor = (id: string) => suggestSetup(fieldTypes.find((f) => f.id === id)!, present, fixed);
+
+  const [fieldTypeId, setFieldTypeId] = useState(game.fieldTypeId);
+  // Já sorteado: mostra o que foi usado. Senão, sugere pelos presentes.
+  const [setup, setSetup] = useState(() => (game.drawResult ? game : suggestFor(game.fieldTypeId)));
+  const [chosenFormation, setChosenFormation] = useState(game.formation.id);
+  const [drawMode, setDrawMode] = useState<DrawMode>(game.drawMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"discard" | "remove" | null>(null);
+  const [asking, setAsking] = useState(false);
 
+  const { teamCount, playersPerTeam } = setup;
   const field = fieldTypes.find((f) => f.id === fieldTypeId)!;
   const options = formationsFor(sport.config, fieldTypeId, playersPerTeam);
   const formation = options.find((f) => f.id === chosenFormation) ?? options[0]!;
-  const gamePath = (id: string) => `/g/${group.id}/jogos/${id}/presenca`;
+  const needed = teamCount * MIN_PER_TEAM;
+  const keepsDraw =
+    !!game.drawResult &&
+    fieldTypeId === game.fieldTypeId &&
+    playersPerTeam === game.playersPerTeam &&
+    formation.id === game.formation.id &&
+    teamCount === game.teamCount &&
+    drawMode === game.drawMode;
 
-  const losesDraw =
-    !!game?.drawResult &&
-    (fieldTypeId !== game.fieldTypeId ||
-      playersPerTeam !== game.playersPerTeam ||
-      formation.id !== game.formation.id ||
-      teamCount !== game.teamCount);
-
-  async function save(discardDraw: boolean) {
-    setAsking(null);
+  async function draw(discardDraw: boolean) {
+    setAsking(false);
     setBusy(true);
     setError(null);
-    const input = {
-      startsAt: fromInputs(when.date, when.time),
-      location: location.trim() || null,
-      fieldTypeId,
-      playersPerTeam,
-      formationId: formation.id,
-      teamCount,
-      drawMode,
-    };
     try {
-      if (game && setGame) {
-        setGame(await games.update(group.id, game.id, input, discardDraw));
-        navigate(gamePath(game.id), { replace: true });
-      } else {
-        const created = await games.create(group.id, { ...input, playerIds: [] });
-        navigate(gamePath(created.id), { replace: true });
-      }
+      const input = { fieldTypeId, playersPerTeam, formationId: formation.id, teamCount, drawMode };
+      await games.update(group.id, game.id, input, discardDraw);
+      setGame(await games.draw(group.id, game.id));
+      navigate("../times", { replace: true });
     } catch (e) {
       // Outro admin sorteou enquanto esta tela estava aberta.
-      if (e instanceof DrawWouldBeLost) setAsking("discard");
+      if (e instanceof DrawWouldBeLost) setAsking(true);
       else setError((e as Error).message);
       setBusy(false);
     }
   }
 
-  async function remove() {
-    if (!game) return;
-    setAsking(null);
-    setBusy(true);
-    try {
-      await games.remove(group.id, game.id);
-      navigate(`/g/${group.id}/jogos`, { replace: true });
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  }
-
   return (
-    <Screen
-      title={game ? undefined : "Novo jogo"}
-      top={game ? <GameSteps current="configurar" game={game} /> : <BackLink to={`/g/${group.id}/jogos`} label="Jogos" />}
-    >
-      <div className={styles.when}>
-        <Labeled label="Data">
-          <input type="date" required value={when.date} onChange={(e) => setWhen({ ...when, date: e.target.value })} />
-        </Labeled>
-        <Labeled label="Hora">
-          <input type="time" required value={when.time} onChange={(e) => setWhen({ ...when, time: e.target.value })} />
-        </Labeled>
-      </div>
-      <Labeled label="Local (opcional)">
-        <input value={location} maxLength={120} autoComplete="off" onChange={(e) => setLocation(e.target.value)} />
-      </Labeled>
+    <Screen top={<GameSteps current="configurar" game={game} />}>
+      <p className={styles.summary} role="status">
+        {describeSetup(sport.config, present, fixed, setup)}
+      </p>
+
+      <Section title="Times">
+        <Stepper
+          label="Times"
+          value={teamCount}
+          min={MIN_TEAMS}
+          max={MAX_TEAMS}
+          onChange={(value) => setSetup({ playersPerTeam, teamCount: value })}
+        />
+        <Stepper
+          label="Jogadores por time"
+          value={playersPerTeam}
+          min={field.minPlayers}
+          max={field.maxPlayers}
+          onChange={(value) => setSetup({ teamCount, playersPerTeam: value })}
+        />
+      </Section>
 
       <Section title="Campo">
         <Segmented
@@ -145,15 +95,8 @@ function ConfigureForm({ initial, game, setGame }: Props) {
           options={fieldTypes.map((f) => ({ id: f.id, label: f.name }))}
           onChange={(id) => {
             setFieldTypeId(id);
-            setPlayersPerTeam(fieldTypes.find((f) => f.id === id)!.defaultPlayers);
+            setSetup(suggestFor(id));
           }}
-        />
-        <Stepper
-          label="Jogadores por time"
-          value={playersPerTeam}
-          min={field.minPlayers}
-          max={field.maxPlayers}
-          onChange={setPlayersPerTeam}
         />
       </Section>
 
@@ -176,32 +119,22 @@ function ConfigureForm({ initial, game, setGame }: Props) {
           ]}
           onChange={setDrawMode}
         />
-        <Stepper label="Times" value={teamCount} min={2} max={MAX_TEAMS} onChange={setTeamCount} />
       </Section>
 
-      {game && (
-        <p className={styles.remove}>
-          <Button variant="text" onClick={() => setAsking("remove")}>
-            Apagar jogo
-          </Button>
-        </p>
-      )}
-
-      {asking === "discard" && (
-        <Confirm title="Isso apaga o sorteio atual" action="Apagar sorteio" onCancel={() => setAsking(null)} onConfirm={() => save(true)} />
-      )}
-      {asking === "remove" && (
-        <Confirm title="Apagar este jogo?" action="Apagar" onCancel={() => setAsking(null)} onConfirm={remove} />
+      {asking && (
+        <Confirm title="Isso apaga o sorteio atual" action="Apagar sorteio" onCancel={() => setAsking(false)} onConfirm={() => draw(true)} />
       )}
 
       <ActionBar error={error}>
-        <Button
-          variant="primary"
-          disabled={busy || !when.date || !when.time}
-          onClick={() => (losesDraw ? setAsking("discard") : save(false))}
-        >
-          Continuar
-        </Button>
+        {keepsDraw ? (
+          <Button variant="primary" onClick={() => navigate("../times", { replace: true })}>
+            Ver times
+          </Button>
+        ) : (
+          <Button variant="primary" disabled={busy || present < needed} onClick={() => (game.drawResult ? setAsking(true) : draw(false))}>
+            {present < needed ? `Precisa de ${needed} presentes` : busy ? "Sorteando" : "Sortear"}
+          </Button>
+        )}
       </ActionBar>
     </Screen>
   );

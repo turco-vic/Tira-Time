@@ -1,9 +1,4 @@
-.when {
-  display: flex;
-  gap: 12px;
-  margin: 20px 0 16px;
-}
-
-.remove {
-  margin-top: 28px;
+.summary {
+  margin-top: 20px;
+  font-weight: 500;
 }
