@@ -5,6 +5,7 @@ import { useData } from "../../data/useData";
 import { formatGameDate } from "../../domain/formatDate";
 import { Status } from "../../ui/Screen";
 import type { LineupTeam } from "../teams/Lineup";
+import { MatchScore } from "../matches/MatchScore";
 import { FaceOff, StackedPitches } from "../teams/views";
 import styles from "./PublicScreen.module.css";
 
@@ -47,6 +48,18 @@ export function PublicScreen() {
         <FaceOff field={game.field} top={top} bottom={bottom} shortNames={names} />
       ) : (
         <StackedPitches field={game.field} teams={teams} shortNames={names} />
+      )}
+      {game.matches.length > 0 && (
+        <section className={styles.reserves}>
+          <h2>Partidas de {game.matchMinutes} min</h2>
+          <ol className={styles.matches}>
+            {game.matches.map((m, i) => (
+              <li key={i}>
+                <MatchScore {...m} names={game.teams.map((t) => t.name)} />
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
       {game.reserves.length > 0 && (
         <section className={styles.reserves}>

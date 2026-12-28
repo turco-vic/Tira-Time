@@ -1,0 +1,200 @@
+.rule {
+  margin-top: 14px;
+}
+
+.list {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.finished {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+}
+
+.finished svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.finished[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.score {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 32px;
+}
+
+.score b {
+  font: 600 24px/1 var(--display);
+}
+
+.score small {
+  color: var(--muted);
+  font: 400 14px var(--body);
+}
+
+.score em {
+  color: var(--muted);
+  font-size: 13px;
+  font-style: normal;
+}
+
+.lost {
+  color: var(--muted);
+}
+
+.running {
+  padding: 12px 0;
+}
+
+.running h3,
+.next h3,
+.summary h3 {
+  margin: 0;
+  font: 600 18px/24px var(--display);
+}
+
+.running h3 span {
+  margin-left: 4px;
+  color: var(--muted);
+  font: 400 14px var(--body);
+}
+
+.editor {
+  padding-bottom: 4px;
+}
+
+.editor > button {
+  height: 44px;
+  font-size: 14px;
+}
+
+.goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0;
+}
+
+.goals button,
+.goals select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: 500 14px var(--body);
+}
+
+/* 16px evita o zoom automático do iPhone ao tocar. */
+.goals select,
+.pair select {
+  appearance: none;
+  font-size: 16px;
+}
+
+.goals span {
+  margin-left: 4px;
+  color: var(--muted);
+}
+
+.goals option,
+.goals optgroup,
+.pair option {
+  background: var(--bg);
+}
+
+.action,
+.next > button {
+  display: flex;
+}
+
+.next {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.next p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.next > button {
+  justify-content: center;
+  align-items: center;
+}
+
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pair select {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--body);
+  text-align: center;
+  text-align-last: center;
+}
+
+.pair span {
+  color: var(--muted);
+}
+
+.summary {
+  margin-top: 24px;
+}
+
+.summary p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.summary ul + h3 {
+  margin-top: 16px;
+}
+
+.summary li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--line);
+}
+
+.summary li span {
+  flex: 1;
+}
+
+.summary small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.summary b {
+  min-width: 76px;
+  font: 600 20px/1 var(--display);
+  text-align: right;
+}

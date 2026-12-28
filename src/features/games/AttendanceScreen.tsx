@@ -9,7 +9,7 @@ import { ActionBar, Button, Confirm } from "../../ui/controls";
 import { CheckIcon } from "../../ui/icons";
 import { Screen, Status } from "../../ui/Screen";
 import styles from "./AttendanceScreen.module.css";
-import { GameSteps, MIN_PER_TEAM, useGame } from "./GameLayout";
+import { GameSteps, lostMatches, MIN_PER_TEAM, useGame } from "./GameLayout";
 
 const NEEDED = MIN_TEAMS * MIN_PER_TEAM;
 
@@ -103,7 +103,7 @@ export function AttendanceScreen() {
       )}
 
       {autosave.asking && (
-        <Confirm title="Isso apaga o sorteio atual" action="Apagar sorteio" onCancel={autosave.cancel} onConfirm={autosave.confirm} />
+        <Confirm title="Isso apaga o sorteio atual" detail={lostMatches(game)} action="Apagar sorteio" onCancel={autosave.cancel} onConfirm={autosave.confirm} />
       )}
 
       <ActionBar error={autosave.error}>

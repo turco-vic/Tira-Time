@@ -52,12 +52,13 @@ export function useTeams({ groupId, config, game, result, setGame }: Input) {
       }
       setSelectedId(selectedId ? null : id);
     },
-    async redraw() {
+    async redraw(discardMatches = false) {
       setDrawing(true);
       setError(null);
       try {
-        const next = await games.draw(groupId, game.id);
-        setPrevious(result);
+        const next = await games.draw(groupId, game.id, discardMatches);
+        // As partidas apagadas não voltam: desfazer deixaria os times antigos sem elas.
+        setPrevious(discardMatches ? null : result);
         setGame(next);
       } catch (e) {
         setError((e as Error).message);
@@ -65,7 +66,8 @@ export function useTeams({ groupId, config, game, result, setGame }: Input) {
         setDrawing(false);
       }
     },
-    undo: previous
+    // Com partida criada, os times já valem.
+    undo: previous && !game.matches.length
       ? () => {
           apply(previous);
           setPrevious(null);

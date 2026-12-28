@@ -5,10 +5,12 @@ import { formatGameDate } from "../../domain/formatDate";
 import { groupTitle } from "../../domain/overall";
 import { shortNamesOf } from "../../domain/playerNames";
 import type { DrawResult } from "../../domain/types";
-import { ActionBar, Button } from "../../ui/controls";
+import { ActionBar, Button, Confirm } from "../../ui/controls";
 import { ChevronDownIcon } from "../../ui/icons";
 import { BackLink } from "../../ui/Screen";
 import { useGame } from "../games/GameLayout";
+import { Matches } from "../matches/Matches";
+import { useMatches } from "../matches/useMatches";
 import styles from "./TeamsScreen.module.css";
 import { outsideTeams, useTeams } from "./useTeams";
 import { FieldView, FixedRow, ListView, StackedView } from "./views";
@@ -27,6 +29,8 @@ function Teams({ result }: { result: DrawResult }) {
   const field = sport.config.fieldTypes.find((f) => f.id === game.fieldTypeId)!;
   const state = useTeams({ groupId: group.id, config: sport.config, game, result, setGame });
   const { players, teams, selected } = state;
+  const matches = useMatches(group.id, game, setGame);
+  const [redrawing, setRedrawing] = useState(false);
   const [view, setView] = useState<View>(savedView);
   const [pair, setPair] = useState<[number, number]>([0, 1]);
 
@@ -100,7 +104,31 @@ function Teams({ result }: { result: DrawResult }) {
       {view === "list" && <ListView {...shared} />}
       {view === "stacked" && <StackedView {...shared} />}
 
-      <ActionBar error={state.error}>
+      <Matches
+        teams={teams}
+        others={[
+          { title: groupTitle(sport.config), people: fixed },
+          { title: "Reservas", people: reserves },
+        ]}
+        names={new Map(game.players.map((p) => [p.id, p.displayName]))}
+        game={game}
+        actions={matches}
+      />
+
+      {redrawing && (
+        <Confirm
+          title="Sortear de novo?"
+          detail="As partidas e os gols deste jogo são apagados."
+          action="Sortear"
+          onCancel={() => setRedrawing(false)}
+          onConfirm={() => {
+            setRedrawing(false);
+            void state.redraw(true);
+          }}
+        />
+      )}
+
+      <ActionBar error={state.error ?? matches.error}>
         {selected ? (
           <>
             <p className={styles.hint} role="status">
@@ -110,7 +138,7 @@ function Teams({ result }: { result: DrawResult }) {
           </>
         ) : (
           <>
-            <Button disabled={state.drawing} onClick={state.undo ?? state.redraw}>
+            <Button disabled={state.drawing} onClick={state.undo ?? (() => (game.matches.length ? setRedrawing(true) : void state.redraw()))}>
               {state.undo ? "Desfazer sorteio" : "Sortear de novo"}
             </Button>
             <Button variant="primary" onClick={() => navigate("../imagem", { replace: true })}>

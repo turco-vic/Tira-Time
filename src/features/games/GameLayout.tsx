@@ -29,6 +29,9 @@ function LoadedGame({ game, setGame }: Omit<Context, "autosave">) {
 /** Mínimo para um time existir no sorteio. A API usa o mesmo número. */
 export const MIN_PER_TEAM = 2;
 
+export const lostMatches = (game: GameDetails) =>
+  game.matches.length ? "As partidas e os gols deste jogo também são apagados." : undefined;
+
 export type Step = "dados" | "presenca" | "configurar" | "times";
 const steps: { id: Step; label: string }[] = [
   { id: "dados", label: "Jogo" },

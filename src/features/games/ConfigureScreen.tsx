@@ -20,7 +20,7 @@ import { ActionBar, Button, Chips, Confirm, Section, Segmented, Stepper } from "
 import { ChevronDownIcon } from "../../ui/icons";
 import { Screen } from "../../ui/Screen";
 import styles from "./ConfigureScreen.module.css";
-import { GameSteps, MIN_PER_TEAM, useGame } from "./GameLayout";
+import { GameSteps, lostMatches, MIN_PER_TEAM, useGame } from "./GameLayout";
 
 export function ConfigureGame() {
   const { group, sport } = useGroup();
@@ -174,7 +174,7 @@ export function ConfigureGame() {
       </Section>
 
       {autosave.asking && (
-        <Confirm title="Isso apaga o sorteio atual" action="Apagar sorteio" onCancel={autosave.cancel} onConfirm={autosave.confirm} />
+        <Confirm title="Isso apaga o sorteio atual" detail={lostMatches(game)} action="Apagar sorteio" onCancel={autosave.cancel} onConfirm={autosave.confirm} />
       )}
 
       <ActionBar error={error ?? autosave.error}>
