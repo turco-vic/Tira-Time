@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { formatGameDate, fromInputs, toInputs } from "../src/domain/formatDate.js";
+import { viewTeam } from "../src/domain/overall.js";
+import { shareText } from "../src/domain/shareText.js";
+import { isValidResult, swapPlayers } from "../src/domain/swap.js";
+import type { DrawResult } from "../src/domain/types.js";
+import { byId, config, formation, player } from "./helpers.js";
+
+const f = formation("quadra-5-1-2-1");
+const players = [
+  player("g1", "gol", [], 8), player("a1", "vol", [], 6), player("a2", "lat", [], 6), player("a3", "lat", [], 6), player("a4", "ca", [], 6),
+  player("b0", "ca", [], 3), player("b1", "vol", [], 6), player("b2", "lat", [], 6), player("b3", "lat", [], 6), player("b4", "ca", [], 6),
+  player("r1", "ca", [], 9),
+];
+const result: DrawResult = {
+  teams: [
+    { name: "Time 1", rotating: false, lineup: { gol: "g1", fixo: "a1", "ala-e": "a2", "ala-d": "a3", pivo: "a4" } },
+    { name: "Time 2", rotating: true, lineup: { gol: "b0", fixo: "b1", "ala-e": "b2", "ala-d": "b3", pivo: "b4" } },
+  ],
+  reserves: ["r1"],
+};
+const context = { config, formation: f, players: byId(players) };
+
+test("troca entre times e com a reserva, sem alterar o original", () => {
+  const before = structuredClone(result);
+  const between = swapPlayers(result, "a1", "b1", context);
+  assert.equal(between.teams[0]!.lineup.fixo, "b1");
+  assert.equal(between.teams[1]!.lineup.fixo, "a1");
+  const bench = swapPlayers(result, "a4", "r1", context);
+  assert.equal(bench.teams[0]!.lineup.pivo, "r1");
+  assert.deepEqual(bench.reserves, ["a4"]);
+  const inside = swapPlayers(result, "a1", "a4", context);
+  assert.deepEqual([inside.teams[0]!.lineup.fixo, inside.teams[0]!.lineup.pivo], ["a4", "a1"]);
+  assert.deepEqual(result, before);
+});
+
+test("overall muda na troca, e desfazer volta ao estado inicial", () => {
+  const view = (r: DrawResult) => viewTeam(config, f, r.teams[0]!, context.players).overall;
+  const swapped = swapPlayers(result, "a4", "r1", context);
+  assert.ok(view(swapped) > view(result));
+  assert.deepEqual(swapPlayers(swapped, "a4", "r1", context), result);
+});
+
+test("levar o goleiro para o outro time muda quem está em rodízio", () => {
+  const swapped = swapPlayers(result, "g1", "b0", context);
+  assert.deepEqual(swapped.teams.map((t) => t.rotating), [true, false]);
+});
+
+test("quem está no rodízio não conta na força nem aparece como improvisado", () => {
+  const view = viewTeam(config, f, result.teams[1]!, context.players);
+  assert.equal(view.overall, 59);
+  assert.equal(view.slots[0]!.outOfPosition, false);
+});
+
+test("id desconhecido ou repetido não faz nada", () => {
+  assert.equal(swapPlayers(result, "a1", "nada", context), result);
+  assert.equal(swapPlayers(result, "a1", "a1", context), result);
+});
+
+test("resultado editado precisa ter todos os presentes uma vez", () => {
+  const ids = players.map((p) => p.id);
+  assert.ok(isValidResult(result, f, 2, ids));
+  const repeated = structuredClone(result);
+  repeated.teams[0]!.lineup.fixo = "a4";
+  assert.ok(!isValidResult(repeated, f, 2, ids));
+  const extraSlot = structuredClone(result);
+  extraSlot.teams[0]!.lineup.outra = null;
+  assert.ok(!isValidResult(extraSlot, f, 2, ids));
+});
+
+test("data sai em horário de Brasília", () => {
+  assert.equal(formatGameDate("2026-12-31T01:30:00Z"), "qua, 30/12, 22:30");
+  assert.equal(formatGameDate("2026-12-30T03:00:00Z"), "qua, 30/12, 00:00");
+});
+
+test("texto do WhatsApp", () => {
+  const names = new Map(players.map((p) => [p.id, p.id === "a1" ? "Zé *Bala*" : p.id]));
+  const text = shareText({ config, formation: f, result, names, title: "Pelada de quarta", startsAt: "2026-12-30T23:00:00Z", location: "Arena", url: "https://app.example.com/j/abc" });
+  assert.equal(text, `*Pelada de quarta*
+qua, 30/12, 20:00
+Arena
+
+*Time 1*
+GOL: g1
+FIXO: Zé Bala
+ALA E: a2
+ALA D: a3
+PIVÔ: a4
+
+*Time 2*
+GOL: b0 (rodízio)
+FIXO: b1
+ALA E: b2
+ALA D: b3
+PIVÔ: b4
+
+*Reservas*
+r1
+
+https://app.example.com/j/abc`);
+});
+
+test("campos de data e hora usam Brasília nos dois sentidos", () => {
+  assert.equal(fromInputs("2026-12-30", "20:00"), "2026-12-30T23:00:00.000Z");
+  assert.deepEqual(toInputs("2026-12-31T01:30:00Z"), { date: "2026-12-30", time: "22:30" });
+});
