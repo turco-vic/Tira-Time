@@ -1,9 +1,11 @@
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource-variable/inter/index.css";
 import "./styles/global.css";
+import { Analytics } from "@vercel/analytics/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { analyticsUrl } from "./app/analyticsUrl";
 import { GroupLayout, Home, RequireUser } from "./app/GroupLayout";
 import { AttendanceScreen } from "./features/games/AttendanceScreen";
 import { ConfigureGame, NewGame } from "./features/games/ConfigureScreen";
@@ -42,5 +44,6 @@ createRoot(document.getElementById("root")!).render(
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
+    <Analytics beforeSend={(event) => ({ ...event, url: analyticsUrl(event.url) })} />
   </StrictMode>,
 );

@@ -19,6 +19,7 @@
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource/barlow-condensed": "^6.0.1",
     "@neondatabase/serverless": "^1.2.2",
+    "@vercel/analytics": "^2.0.1",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.6",
