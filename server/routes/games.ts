@@ -7,6 +7,7 @@ import { draw } from "../../src/domain/draw/draw.js";
 import { chooseFormation, sizeLimits } from "../../src/domain/formations.js";
 import { countFixed } from "../../src/domain/gameOptions.js";
 import { averageRatings } from "../../src/domain/overall.js";
+import { playerNames } from "../../src/domain/playerNames.js";
 import { isValidResult, refreshRotating } from "../../src/domain/swap.js";
 import { ROTATING_MODES, type Formation, type RatedPlayer, type RotatingMode, type SportConfig } from "../../src/domain/types.js";
 import type { CurrentGroup, Deps, GroupEnv } from "../context.js";
@@ -55,24 +56,27 @@ export function gameRoutes({ db, atomic }: Deps) {
   const inGroup = (group: CurrentGroup, gameId: string) => and(eq(games.id, gameId), eq(games.groupId, group.id));
 
   async function loadGame(group: CurrentGroup, gameId: string) {
-    const [game] = await db.select({ ...summary, drawResult: games.drawResult }).from(games).where(inGroup(group, gameId));
+    const [[game], present, everyone] = await Promise.all([
+      db.select({ ...summary, drawResult: games.drawResult }).from(games).where(inGroup(group, gameId)),
+      // Inclui arquivados: quem já estava no jogo continua nele.
+      db
+        .select(playerColumns)
+        .from(gamePlayers)
+        .innerJoin(players, eq(players.id, gamePlayers.playerId))
+        .innerJoin(
+          playerSportProfiles,
+          and(eq(playerSportProfiles.playerId, players.id), eq(playerSportProfiles.sportId, group.sportId)),
+        )
+        .where(eq(gamePlayers.gameId, gameId))
+        .orderBy(asc(players.name)) as Promise<RatedPlayer[]>,
+      selectPlayers(db, group).where(and(eq(players.groupId, group.id), isNull(players.archivedAt))),
+    ]);
     if (!game) throw fail(404, "Jogo não encontrado");
-    // Inclui arquivados: quem já estava no jogo continua nele.
-    const present: RatedPlayer[] = await db
-      .select(playerColumns)
-      .from(gamePlayers)
-      .innerJoin(players, eq(players.id, gamePlayers.playerId))
-      .innerJoin(
-        playerSportProfiles,
-        and(eq(playerSportProfiles.playerId, players.id), eq(playerSportProfiles.sportId, group.sportId)),
-      )
-      .where(eq(gamePlayers.gameId, gameId))
-      .orderBy(asc(players.name));
-    if (!present.some((p) => p.unknown)) return { ...game, players: present };
     // Quem não tem notas joga com a média do grupo.
-    const everyone = await selectPlayers(db, group).where(and(eq(players.groupId, group.id), isNull(players.archivedAt)));
     const average = averageRatings(group.sportConfig, everyone);
-    return { ...game, players: present.map((p) => (p.unknown ? { ...p, ratings: average } : p)) };
+    const active = new Set(everyone.map((p) => p.id));
+    const names = playerNames([...everyone, ...present.filter((p) => !active.has(p.id))]);
+    return { ...game, players: present.map((p) => ({ ...p, ...names.get(p.id)!, ...(p.unknown && { ratings: average }) })) };
   }
 
   /** Impede marcar presença de jogador de outro grupo ou arquivado. */

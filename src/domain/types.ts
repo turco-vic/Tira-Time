@@ -93,6 +93,7 @@ export const ROTATING_MODES = ["team", "field", "rotation"] as const satisfies R
 export type RatedPlayer = {
   id: string;
   name: string;
+  nickname: string | null;
   ratings: Ratings;
   /** Ainda sem notas. Num jogo, `ratings` vem preenchido com a média do grupo. */
   unknown: boolean;

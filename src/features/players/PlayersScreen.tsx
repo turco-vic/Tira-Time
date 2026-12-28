@@ -21,7 +21,10 @@ export function PlayersScreen() {
         {data.map((p) => (
           <li key={p.id}>
             <Link to={p.id} className={styles.row}>
-              <span className={styles.name}>{p.name}</span>
+              <span className={styles.name}>
+                {p.name}
+                {p.nickname && <small>{p.nickname}</small>}
+              </span>
               <span className={styles.position}>{abbr(p.primaryPositionId)}</span>
               <b aria-label={p.unknown ? "sem notas" : undefined} role={p.unknown ? "img" : undefined} className={p.unknown ? styles.unknown : undefined}>
                 {shownOverall(p, overall(sport.config, p.primaryPositionId, p.ratings))}

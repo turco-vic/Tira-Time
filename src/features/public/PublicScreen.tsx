@@ -3,7 +3,6 @@ import { games } from "../../data";
 import { NotFound } from "../../data/repositories";
 import { useData } from "../../data/useData";
 import { formatGameDate } from "../../domain/formatDate";
-import { shortNames } from "../../domain/shortNames";
 import { Status } from "../../ui/Screen";
 import type { LineupTeam } from "../teams/Lineup";
 import { FaceOff, StackedPitches } from "../teams/views";
@@ -29,7 +28,7 @@ export function PublicScreen() {
       })),
     }),
   );
-  const names = shortNames(teams.flatMap((t) => t.slots.flatMap((s) => (s.player ? [s.player] : []))));
+  const names = new Map(game.teams.flatMap((team, t) => team.slots.map((s, i) => [`${t}-${i}`, s.short ?? ""] as const)));
   const [top, bottom] = teams;
 
   return (

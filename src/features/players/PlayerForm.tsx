@@ -38,6 +38,7 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
   const { attributes, positions, ratingScale } = sport.config;
   const navigate = useNavigate();
   const [name, setName] = useState(player?.name ?? "");
+  const [nickname, setNickname] = useState(player?.nickname ?? "");
   const [primary, setPrimary] = useState(player?.primaryPositionId ?? null);
   const [secondary, setSecondary] = useState(player?.secondaryPositionIds ?? []);
   const [ratings, setRatings] = useState(() =>
@@ -67,6 +68,7 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
     if (!primary) return;
     const input: PlayerInput = {
       name: name.trim(),
+      nickname: nickname.trim() || null,
       primaryPositionId: primary,
       secondaryPositionIds: secondary.filter((id) => id !== primary),
       ratings: unknown ? {} : ratings,
@@ -83,6 +85,12 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
         <output className={styles.overall} aria-label="Overall">
           {unknown ? "?" : primary ? overall(sport.config, primary, ratings) : "–"}
         </output>
+      </div>
+
+      <div className={styles.nickname}>
+        <Labeled label="Apelido (opcional)">
+          <input value={nickname} maxLength={30} autoComplete="off" autoCapitalize="words" onChange={(e) => setNickname(e.target.value)} />
+        </Labeled>
       </div>
 
       <Section title="Posição principal">

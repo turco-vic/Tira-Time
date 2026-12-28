@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate } from "../../domain/formatDate";
 import { groupTitle } from "../../domain/overall";
-import { shortNames } from "../../domain/shortNames";
+import { shortNamesOf } from "../../domain/playerNames";
 import type { DrawResult } from "../../domain/types";
 import { ActionBar, Button } from "../../ui/controls";
 import { ChevronDownIcon } from "../../ui/icons";
@@ -46,7 +46,7 @@ function Teams({ result }: { result: DrawResult }) {
     teams,
     reserves,
     field,
-    shortNames: shortNames(game.players),
+    shortNames: shortNamesOf(game.players),
     note: notes.join(". ") || null,
     selectedId: selected?.id ?? null,
     onSelect: state.select,

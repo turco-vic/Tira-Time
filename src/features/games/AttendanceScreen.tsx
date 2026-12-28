@@ -40,7 +40,7 @@ export function AttendanceScreen() {
   const known = new Set(data.map((p) => p.id));
   const everyone = [...data, ...game.players.filter((p) => !known.has(p.id))];
   const all = everyone.length > 0 && everyone.every((p) => ids.has(p.id));
-  const shown = everyone.filter((p) => plain(p.name).includes(plain(search)));
+  const shown = everyone.filter((p) => plain(`${p.name} ${p.nickname ?? ""}`).includes(plain(search)));
 
   const toggle = (id: string) => {
     const next = new Set(ids);
@@ -87,7 +87,10 @@ export function AttendanceScreen() {
                 <label className={styles.row}>
                   <input type="checkbox" checked={ids.has(p.id)} onChange={() => toggle(p.id)} />
                   <span className={styles.box}>{ids.has(p.id) && <CheckIcon />}</span>
-                  <span className={styles.name}>{p.name}</span>
+                  <span className={styles.name}>
+                    {p.name}
+                    {p.nickname && <small>{p.nickname}</small>}
+                  </span>
                   <span className={styles.position}>{sport.config.positions.find((x) => x.id === p.primaryPositionId)?.abbr}</span>
                   <span className={p.unknown ? `${styles.overall} ${styles.unknown}` : styles.overall}>
                     {shownOverall(p, overall(sport.config, p.primaryPositionId, p.ratings))}

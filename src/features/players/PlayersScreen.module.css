@@ -16,6 +16,13 @@
   overflow-wrap: anywhere;
 }
 
+.name small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 16px;
+}
+
 .position {
   color: var(--muted);
   font-size: 13px;

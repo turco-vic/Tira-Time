@@ -72,6 +72,7 @@ export const players = pgTable(
     /** Nulo na v1. Na v2 o jogador assume o próprio perfil. */
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     name: text("name").notNull(),
+    nickname: text("nickname"),
     photoUrl: text("photo_url"),
     /** Excluir arquiva: jogos antigos continuam mostrando o nome. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),

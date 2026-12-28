@@ -91,3 +91,10 @@
 .unknown {
   color: var(--muted);
 }
+
+.name small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 16px;
+}

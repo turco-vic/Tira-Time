@@ -4,7 +4,7 @@ import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate, toInputs } from "../../domain/formatDate";
 import { groupTitle, viewTeam } from "../../domain/overall";
 import { shareText } from "../../domain/shareText";
-import { shortNames } from "../../domain/shortNames";
+import { shortNamesOf, shownPlayers } from "../../domain/playerNames";
 import type { DrawResult } from "../../domain/types";
 import { ActionBar, Button, Segmented } from "../../ui/controls";
 import { copyText } from "../../ui/copyText";
@@ -37,7 +37,7 @@ function Share({ result }: { result: DrawResult }) {
   useEffect(() => {
     let active = true;
     let url: string | undefined;
-    const players = new Map(game.players.map((p) => [p.id, p]));
+    const players = shownPlayers(game.players);
     setImage(null);
     setError(null);
     renderTeamsImage({
@@ -49,7 +49,7 @@ function Share({ result }: { result: DrawResult }) {
       location: game.location,
       field: config.fieldTypes.find((f) => f.id === game.fieldTypeId)!,
       teams: result.teams.map((team) => viewTeam(config, game.formation, team, players)),
-      shortNames: shortNames(game.players),
+      shortNames: shortNamesOf(game.players),
       fixed: { title: groupTitle(config), people: outsideTeams(config, players, result.fixed ?? [], config.rotatingPositionId) },
       reserves: outsideTeams(config, players, result.reserves),
       link,
@@ -73,7 +73,7 @@ function Share({ result }: { result: DrawResult }) {
       config,
       formation: game.formation,
       result,
-      names: new Map(game.players.map((p) => [p.id, p.name])),
+      names: new Map(game.players.map((p) => [p.id, p.displayName])),
       title: group.name,
       startsAt: game.startsAt,
       location: game.location,

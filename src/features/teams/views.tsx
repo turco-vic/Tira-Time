@@ -23,7 +23,7 @@ const spoken = (r: Reserve) => `${r.name}, ${r.position}, ${r.overall === "?" ? 
 const reserveLabel = (r: Reserve) => `${spoken(r)}, reserva`;
 
 /** Os fixos no campo, numa linha acima dos times. */
-export function FixedRow({ title, fixed, shortNames, selectedId, onSelect }: Selection & Pick<Shared, "shortNames"> & { title: string; fixed: Reserve[] }) {
+export function FixedRow({ title, fixed, selectedId, onSelect }: Selection & { title: string; fixed: Reserve[] }) {
   return (
     <section className={styles.fixed} aria-label={title}>
       <h2>{title}</h2>
@@ -31,7 +31,7 @@ export function FixedRow({ title, fixed, shortNames, selectedId, onSelect }: Sel
         {fixed.map((p) => (
           <li key={p.id}>
             <button type="button" aria-pressed={p.id === selectedId} aria-label={`${spoken(p)}, fixo no campo`} onClick={() => onSelect(p.id)}>
-              {shortNames.get(p.id)} <b>{p.overall}</b>
+              {p.name} <b>{p.overall}</b>
             </button>
           </li>
         ))}

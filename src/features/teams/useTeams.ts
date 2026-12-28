@@ -2,6 +2,7 @@ import { useState } from "react";
 import { games } from "../../data";
 import type { GameDetails } from "../../data/repositories";
 import { overall, shownOverall, viewTeam } from "../../domain/overall";
+import { shownPlayers } from "../../domain/playerNames";
 import { swapPlayers } from "../../domain/swap";
 import type { DrawResult, RatedPlayer, SportConfig } from "../../domain/types";
 import type { Reserve } from "./views";
@@ -24,7 +25,7 @@ export function useTeams({ groupId, config, game, result, setGame }: Input) {
   const [previous, setPrevious] = useState<DrawResult | null>(null);
   const [drawing, setDrawing] = useState(false);
   const { formation, rotatingMode } = game;
-  const players = new Map(game.players.map((p) => [p.id, p]));
+  const players = shownPlayers(game.players);
 
   /** Mostra na hora e salva em seguida. Se falhar, volta ao que era. */
   function apply(next: DrawResult) {

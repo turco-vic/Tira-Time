@@ -11,6 +11,10 @@
   text-align: right;
 }
 
+.nickname {
+  margin-top: 16px;
+}
+
 .remove {
   margin-top: 28px;
 }

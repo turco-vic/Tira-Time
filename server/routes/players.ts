@@ -11,6 +11,7 @@ import { fail, nameField, readBody, uuidParam } from "../http.js";
 export const playerColumns = {
   id: players.id,
   name: players.name,
+  nickname: players.nickname,
   ratings: playerSportProfiles.ratings,
   unknown: sql<boolean>`${playerSportProfiles.ratings} = '{}'::jsonb`,
   primaryPositionId: playerSportProfiles.primaryPositionId,
@@ -23,6 +24,7 @@ function playerBody(config: SportConfig) {
   const rating = z.int().min(config.ratingScale.min).max(config.ratingScale.max);
   return z.strictObject({
     name: nameField,
+    nickname: z.string().trim().max(30).nullable().transform((v) => v || null).optional(),
     // Todas as notas, ou nenhuma: {} é quem ainda não se conhece.
     ratings: z
       .strictObject(Object.fromEntries(config.attributes.map((a) => [a.id, rating])))
@@ -58,14 +60,14 @@ export function playerRoutes({ db, atomic }: Deps) {
     })
     .post("/", async (c) => {
       const { group } = c.var;
-      const { name, ...body } = await readBody(c, playerBody(group.sportConfig));
+      const { name, nickname = null, ...body } = await readBody(c, playerBody(group.sportConfig));
       const id = randomUUID();
       const profile = { ...body, secondaryPositionIds: cleanSecondary(body.primaryPositionId, body.secondaryPositionIds) };
       await atomic([
-        db.insert(players).values({ id, groupId: group.id, name }),
+        db.insert(players).values({ id, groupId: group.id, name, nickname }),
         db.insert(playerSportProfiles).values({ playerId: id, sportId: group.sportId, ...profile }),
       ]);
-      return c.json({ id, name, ...profile, unknown: isUnknown(profile.ratings) }, 201);
+      return c.json({ id, name, nickname, ...profile, unknown: isUnknown(profile.ratings) }, 201);
     })
     .patch("/:playerId", async (c) => {
       const { group } = c.var;
@@ -73,16 +75,16 @@ export function playerRoutes({ db, atomic }: Deps) {
       const body = await readBody(c, playerBody(group.sportConfig).partial());
       const [current] = await selectPlayers(db, group).where(and(active(group.id), eq(players.id, id)));
       if (!current) throw fail(404, "Jogador não encontrado");
-      const { id: _, unknown: __, name, ...merged } = { ...current, ...body };
+      const { id: _, unknown: __, name, nickname, ...merged } = { ...current, ...body };
       const profile = { ...merged, secondaryPositionIds: cleanSecondary(merged.primaryPositionId, merged.secondaryPositionIds) };
       await atomic([
-        db.update(players).set({ name }).where(and(eq(players.id, id), eq(players.groupId, group.id))),
+        db.update(players).set({ name, nickname }).where(and(eq(players.id, id), eq(players.groupId, group.id))),
         db
           .update(playerSportProfiles)
           .set(profile)
           .where(and(eq(playerSportProfiles.playerId, id), eq(playerSportProfiles.sportId, group.sportId))),
       ]);
-      return c.json({ id, name, ...profile, unknown: isUnknown(profile.ratings) });
+      return c.json({ id, name, nickname, ...profile, unknown: isUnknown(profile.ratings) });
     })
     .delete("/:playerId", async (c) => {
       const archived = await db

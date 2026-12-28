@@ -19,6 +19,7 @@ export function player(id: string, primary: string, secondary: string[] = [], ra
   return {
     id,
     name: id,
+    nickname: null,
     unknown: false,
     primaryPositionId: primary,
     secondaryPositionIds: secondary,
