@@ -1,0 +1,174 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { user } from "./auth-schema.js";
+import type { DrawResult, Formation, Ratings, SportConfig } from "../../src/domain/types.js";
+
+export * from "./auth-schema.js";
+
+const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = timestamp("updated_at", { withTimezone: true })
+  .notNull()
+  .defaultNow()
+  .$onUpdate(() => new Date());
+
+export const memberRole = pgEnum("member_role", ["owner", "admin"]);
+export const drawMode = pgEnum("draw_mode", ["balanced", "random"]);
+
+/** Populada pelo seed. */
+export const sports = pgTable("sports", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  config: jsonb("config").$type<SportConfig>().notNull(),
+  updatedAt,
+});
+
+export const groups = pgTable(
+  "groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    sportId: text("sport_id").notNull().references(() => sports.id),
+    ownerId: text("owner_id").notNull().references(() => user.id),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [index("groups_owner_idx").on(t.ownerId)],
+);
+
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    groupId: uuid("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    role: memberRole("role").notNull(),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.userId] }),
+    index("group_members_user_idx").on(t.userId),
+    uniqueIndex("group_members_one_owner").on(t.groupId).where(sql`${t.role} = 'owner'`),
+  ],
+);
+
+export const players = pgTable(
+  "players",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
+    /** Nulo na v1. Na v2 o jogador assume o próprio perfil. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    photoUrl: text("photo_url"),
+    /** Excluir arquiva: jogos antigos continuam mostrando o nome. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index("players_group_idx").on(t.groupId),
+    uniqueIndex("players_group_user").on(t.groupId, t.userId),
+  ],
+);
+
+export const playerSportProfiles = pgTable(
+  "player_sport_profiles",
+  {
+    playerId: uuid("player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+    sportId: text("sport_id").notNull().references(() => sports.id),
+    ratings: jsonb("ratings").$type<Ratings>().notNull(),
+    primaryPositionId: text("primary_position_id").notNull(),
+    secondaryPositionIds: text("secondary_position_ids").array().notNull().default(sql`'{}'::text[]`),
+    updatedAt,
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.sportId] })],
+);
+
+export const games = pgTable(
+  "games",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
+    /** Instante absoluto. Exibido em America/Sao_Paulo. */
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    location: text("location"),
+    fieldTypeId: text("field_type_id").notNull(),
+    playersPerTeam: integer("players_per_team").notNull(),
+    /** Cópia da formação usada: mudar a config do esporte não altera jogos existentes. */
+    formation: jsonb("formation").$type<Formation>().notNull(),
+    teamCount: integer("team_count").notNull().default(2),
+    drawMode: drawMode("draw_mode").notNull().default("balanced"),
+    /** Nulo até o primeiro sorteio. */
+    drawResult: jsonb("draw_result").$type<DrawResult>(),
+    /** nanoid de 16 caracteres, gerado na API. Nunca sequencial. */
+    publicSlug: text("public_slug").notNull().unique(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index("games_group_date_idx").on(t.groupId, t.startsAt),
+    check("games_team_count_min", sql`${t.teamCount} >= 2`),
+  ],
+);
+
+/** Presentes. */
+export const gamePlayers = pgTable(
+  "game_players",
+  {
+    gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+    playerId: uuid("player_id").notNull().references(() => players.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.playerId] }),
+    index("game_players_player_idx").on(t.playerId),
+  ],
+);
+
+// ---- v1.1: placar e gols (sem rota e sem tela por enquanto) ----
+
+/** Um confronto dentro do jogo. Com 3+ times, um jogo tem vários. */
+export const gameMatches = pgTable(
+  "game_matches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+    /** Índices em drawResult.teams */
+    teamA: integer("team_a").notNull(),
+    teamB: integer("team_b").notNull(),
+    scoreA: integer("score_a").notNull().default(0),
+    scoreB: integer("score_b").notNull().default(0),
+    createdAt,
+  },
+  (t) => [
+    index("game_matches_game_idx").on(t.gameId),
+    check("game_matches_distinct_teams", sql`${t.teamA} <> ${t.teamB}`),
+    check("game_matches_score_min", sql`${t.scoreA} >= 0 and ${t.scoreB} >= 0`),
+  ],
+);
+
+export const goals = pgTable(
+  "goals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id").notNull().references(() => gameMatches.id, { onDelete: "cascade" }),
+    /** Nulo: gol sem autor registrado. */
+    playerId: uuid("player_id").references(() => players.id),
+    /** Time que recebeu o ponto. */
+    team: integer("team").notNull(),
+    ownGoal: boolean("own_goal").notNull().default(false),
+    createdAt,
+  },
+  (t) => [index("goals_match_idx").on(t.matchId), index("goals_player_idx").on(t.playerId)],
+);
