@@ -1,0 +1,175 @@
+.lineup {
+  /* Distância do centro do jogador até a borda e até o meio do campo. */
+  --edge: 25px;
+  --size: 30px;
+}
+
+.crowded {
+  --size: 28px;
+}
+
+.slot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.bottom .slot {
+  top: calc(50% + var(--edge) + var(--depth) * (50% - 2 * var(--edge)));
+}
+
+.top .slot {
+  top: calc(50% - var(--edge) - var(--depth) * (50% - 2 * var(--edge)));
+}
+
+.full .slot {
+  top: calc(var(--edge) + var(--depth) * (100% - 2 * var(--edge)));
+}
+
+.player {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  color: #fff;
+  line-height: 14px;
+}
+
+.number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border: 2px solid var(--bib);
+  border-radius: 50%;
+  background: var(--bib);
+  color: var(--on-bib);
+  font: 600 18px/1 var(--display);
+}
+
+.light {
+  --bib: #ffffff;
+  --on-bib: #171917;
+}
+
+.dark {
+  --bib: #171917;
+  --on-bib: #ffffff;
+}
+
+.improvised {
+  border: 2px dashed var(--on-bib);
+}
+
+.empty {
+  border: 2px dotted rgb(255 255 255 / 60%);
+  background: none;
+}
+
+.name {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.crowded .name {
+  max-width: 68px;
+  font-size: 11px;
+}
+
+.position,
+.rotating,
+.vacant {
+  font-size: 11px;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.number small {
+  font-size: 12px;
+}
+
+.nameLine {
+  position: relative;
+  display: flex;
+}
+
+/* Sempre do lado do próprio gol, longe da defesa: embaixo, ao lado do nome; em cima, ao lado do círculo. */
+.rotating {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% + 5px);
+}
+
+.top .rotating {
+  bottom: calc(100% + var(--size) / 2 - 2px);
+}
+
+/* A posição só aparece quando há altura para mais uma linha. */
+.position {
+  display: none;
+}
+
+@container (min-height: 470px) {
+  .lineup:not(.crowded) {
+    --edge: 34px;
+    --size: 36px;
+  }
+
+  .position {
+    display: block;
+  }
+
+  .number {
+    font-size: 21px;
+  }
+}
+
+/* Telas muito baixas, como a do iPhone SE antigo. */
+@container (max-height: 330px) {
+  .lineup:not(.full) {
+    --edge: 22px;
+    --size: 25px;
+  }
+
+  .lineup:not(.full) .number {
+    font-size: 16px;
+  }
+
+  .lineup:not(.full) .name {
+    max-width: 62px;
+    font-size: 10px;
+    line-height: 11px;
+  }
+}
+
+.full:not(.crowded) {
+  --edge: 32px;
+  --size: 34px;
+}
+
+.full .position {
+  display: block;
+}
+
+.player[aria-pressed="true"] .number {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.player[aria-pressed="true"] .name {
+  margin: 0 -5px;
+  padding: 0 5px;
+  background: #fff;
+  color: #171917;
+}
+
+.player:focus-visible {
+  outline-color: #fff;
+}

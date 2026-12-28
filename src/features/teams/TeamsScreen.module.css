@@ -1,0 +1,96 @@
+.screen {
+  --title-height: 28px;
+  --header-space: calc(env(safe-area-inset-top) + 4px + 44px + var(--title-height) + 20px + 8px);
+  max-width: 520px;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 0 var(--gutter) calc(var(--actions-space) + 16px);
+}
+
+.withPair {
+  --title-height: 44px;
+}
+
+.header {
+  height: var(--header-space);
+  padding-top: calc(env(safe-area-inset-top) + 4px);
+}
+
+.top,
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titleRow {
+  height: var(--title-height);
+}
+
+.titleRow h1 {
+  font-size: 26px;
+  white-space: nowrap;
+}
+
+@media (max-width: 350px) {
+  .withPair .titleRow {
+    gap: 4px;
+  }
+
+  .withPair h1 {
+    font-size: 21px;
+  }
+}
+
+.details {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.pair {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* 16px evita o zoom automático do iPhone ao tocar. */
+.pair select {
+  appearance: none;
+  height: 44px;
+  padding: 0 22px 0 8px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 16px var(--body);
+  letter-spacing: -0.02em;
+}
+
+.pair option {
+  background: var(--bg);
+}
+
+.pair svg {
+  position: absolute;
+  right: 0;
+  pointer-events: none;
+}
+
+.hint {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.hint + button {
+  flex: none;
+}

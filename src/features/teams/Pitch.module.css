@@ -1,0 +1,41 @@
+.pitch {
+  position: relative;
+  container-type: size;
+  background: var(--turf);
+  color: #fff;
+}
+
+.clip {
+  position: absolute;
+  inset: 8px;
+}
+
+.half .clip {
+  inset: 0 8px 8px;
+  overflow: hidden;
+}
+
+.lines {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: rgb(255 255 255 / 32%);
+  stroke-width: 1.5px;
+}
+
+.half .lines {
+  height: 200%;
+}
+
+.lines path {
+  vector-effect: non-scaling-stroke;
+}
+
+.dot {
+  fill: rgb(255 255 255 / 32%);
+  stroke: none;
+}
