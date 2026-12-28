@@ -15,7 +15,8 @@ import { GroupsScreen, NewGroupScreen } from "./features/groups/GroupsScreen";
 import { EditPlayer, NewPlayer } from "./features/players/PlayerForm";
 import { PlayersScreen } from "./features/players/PlayersScreen";
 import { PublicScreen } from "./features/public/PublicScreen";
-import { SignInScreen } from "./features/session/SignInScreen";
+import { ForgotPasswordScreen, NewPasswordScreen } from "./features/session/PasswordResetScreens";
+import { SignInScreen, SignUpScreen } from "./features/session/SignInScreen";
 import { TeamsScreen } from "./features/teams/TeamsScreen";
 
 createRoot(document.getElementById("root")!).render(
@@ -23,6 +24,9 @@ createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <Routes>
         <Route path="/entrar" element={<SignInScreen />} />
+        <Route path="/criar-conta" element={<SignUpScreen />} />
+        <Route path="/esqueci-senha" element={<ForgotPasswordScreen />} />
+        <Route path="/nova-senha" element={<NewPasswordScreen />} />
         <Route path="/j/:slug" element={<PublicScreen />} />
         <Route element={<RequireUser />}>
           <Route path="/" element={<Home />} />

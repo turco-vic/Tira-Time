@@ -9,10 +9,9 @@ import {
   type SessionRepository,
 } from "./repositories";
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let response: Response;
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   try {
-    response = await fetch(`/api${path}`, {
+    return await fetch(`/api${path}`, {
       method,
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -20,6 +19,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch {
     throw new RepositoryError("Sem conexão. Tente de novo.");
   }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await send(method, path, body);
   if (response.ok) return response.status === 204 ? (undefined as T) : response.json();
   if (response.status === 401) throw new NotSignedIn("Entre de novo para continuar.");
   if (response.status === 404) throw new NotFound("Não encontrado.");
@@ -28,9 +31,33 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   throw new RepositoryError(known ? error : "Algo deu errado. Tente de novo.");
 }
 
+/** Códigos do Better Auth. Nenhuma mensagem de login diz se foi o email ou a senha. */
+const AUTH_ERRORS: Record<string, string> = {
+  INVALID_EMAIL_OR_PASSWORD: "Email ou senha incorretos.",
+  INVALID_EMAIL: "Digite um email válido.",
+  INVALID_NAME: "Digite seu nome.",
+  PASSWORD_TOO_SHORT: "A senha precisa ter pelo menos 8 caracteres.",
+  PASSWORD_TOO_LONG: "A senha pode ter no máximo 128 caracteres.",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Não foi possível criar a conta com esse email. Se você já tem conta, entre.",
+  INVALID_TOKEN: "Este link não vale mais. Peça outro.",
+};
+
+async function auth(path: string, body: unknown): Promise<void> {
+  const response = await send("POST", `/auth/${path}`, body);
+  if (response.ok) return;
+  if (response.status === 429) throw new RepositoryError("Muitas tentativas. Espere 15 minutos e tente de novo.");
+  const { code } = await response.json().catch(() => ({ code: "" }));
+  throw new RepositoryError(AUTH_ERRORS[code] ?? "Algo deu errado. Tente de novo.");
+}
+
 export const session: SessionRepository = {
   me: () => request("GET", "/me"),
-  signIn: async () => {
+  options: () => request("GET", "/public/auth-options"),
+  signIn: (input) => auth("sign-in/email", input),
+  signUp: (input) => auth("sign-up/email", input),
+  requestPasswordReset: (email) => auth("request-password-reset", { email }),
+  resetPassword: (token, newPassword) => auth("reset-password", { token, newPassword }),
+  signInWithGoogle: async () => {
     const { url } = await request<{ url: string }>("POST", "/auth/sign-in/social", {
       provider: "google",
       callbackURL: "/",

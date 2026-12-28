@@ -31,8 +31,13 @@ export type PublicGame = {
 
 export interface SessionRepository {
   me(): Promise<User>;
-  /** Leva o navegador para a tela de login. */
-  signIn(): Promise<void>;
+  options(): Promise<{ passwordReset: boolean }>;
+  signIn(input: { email: string; password: string }): Promise<void>;
+  signUp(input: { name: string; email: string; password: string }): Promise<void>;
+  /** Leva o navegador para a tela do Google. */
+  signInWithGoogle(): Promise<void>;
+  requestPasswordReset(email: string): Promise<void>;
+  resetPassword(token: string, newPassword: string): Promise<void>;
   signOut(): Promise<void>;
 }
 

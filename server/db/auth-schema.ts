@@ -1,4 +1,4 @@
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 // Tabelas do Better Auth. Os nomes das propriedades precisam bater com os campos dele.
 
@@ -50,6 +50,14 @@ export const account = pgTable(
   },
   (t) => [index("account_user_idx").on(t.userId)],
 );
+
+/** Tentativas por IP (Better Auth) e por email (auth.ts). */
+export const rateLimit = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
 
 export const verification = pgTable(
   "verification",

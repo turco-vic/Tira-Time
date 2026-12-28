@@ -50,6 +50,9 @@ export function createApp(deps: Deps) {
 
   // Sem login
   app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
+  app.get("/public/auth-options", (c) =>
+    c.json({ passwordReset: auth.options.emailAndPassword.sendResetPassword !== undefined }),
+  );
   app.route("/public", publicRoutes(deps));
 
   // Daqui para baixo, tudo exige login

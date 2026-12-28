@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createApp } from "../server/app.js";
-import { createAuth } from "../server/auth.js";
+import { createAuth, type AuthConfig } from "../server/auth.js";
 import type { Atomic, Db } from "../server/db/client.js";
 import * as schema from "../server/db/schema.js";
 import { football } from "../server/db/seed/football.js";
@@ -13,7 +13,7 @@ const authSecret = "segredo-somente-de-teste-0123456789abcdef";
 export const ORIGIN = "http://localhost:5173";
 
 /** API completa sobre um Postgres em memória, com as migrações reais. */
-export async function startApi(authUrl = ORIGIN) {
+export async function startApi(authUrl = ORIGIN, options: Partial<AuthConfig> = {}) {
   const client = new PGlite();
   const local = drizzle(client, { schema });
   await migrate(local, { migrationsFolder: "server/db/migrations" });
@@ -30,7 +30,7 @@ export async function startApi(authUrl = ORIGIN) {
       throw error;
     }
   };
-  const auth = createAuth(db, { authUrl, authSecret, googleClientId: "test-id", googleClientSecret: "test-secret" });
+  const auth = createAuth(db, { authUrl, authSecret, googleClientId: "test-id", googleClientSecret: "test-secret", ...options });
   const app = createApp({ auth, db, atomic });
 
   /** Cria usuário e sessão, e devolve uma função que chama a API como ele. */
@@ -53,5 +53,5 @@ export async function startApi(authUrl = ORIGIN) {
     return { status: res.status, text, body: text ? JSON.parse(text) : null };
   };
 
-  return { app, db, login, anonymous: caller(), close: () => client.close() };
+  return { app, auth, db, login, anonymous: caller(), close: () => client.close() };
 }

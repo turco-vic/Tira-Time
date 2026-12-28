@@ -91,7 +91,7 @@ O seed valida a configuração e a grava no banco. Se não houver formação cad
 - **Front-end:** React, Vite, TypeScript, React Router e CSS Modules
 - **API:** Hono, em uma função serverless na Vercel
 - **Banco:** Neon (Postgres) com Drizzle
-- **Login:** Better Auth com Google
+- **Login:** Better Auth, com email e senha ou Google
 
 ## Como rodar localmente
 
@@ -114,6 +114,8 @@ Copie `.env.example` para `.env.local` e preencha as variáveis:
 ```bash
 cp .env.example .env.local
 ```
+
+`RESEND_API_KEY` e `EMAIL_FROM` são opcionais. Sem as duas, a opção "Esqueci minha senha" não aparece.
 
 Crie as tabelas e grave os esportes:
 
