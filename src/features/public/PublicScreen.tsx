@@ -1,0 +1,55 @@
+import { useParams } from "react-router";
+import { games } from "../../data";
+import { NotFound } from "../../data/repositories";
+import { useData } from "../../data/useData";
+import { formatGameDate } from "../../domain/formatDate";
+import { shortNames } from "../../domain/shortNames";
+import { Status } from "../../ui/Screen";
+import type { LineupTeam } from "../teams/Lineup";
+import { FaceOff, StackedPitches } from "../teams/views";
+import styles from "./PublicScreen.module.css";
+
+export function PublicScreen() {
+  const { slug = "" } = useParams();
+  const { data: game, error } = useData(`public:${slug}`, () => games.public(slug), { cached: false });
+  if (!game) return <Status error={error instanceof NotFound ? new Error("Este link não existe, ou os times ainda não foram sorteados.") : error} />;
+
+  // A API pública não manda ids: a vaga identifica o jogador.
+  const teams = game.teams.map(
+    (team, t): LineupTeam => ({
+      name: team.name,
+      overall: null,
+      slots: team.slots.map((s, i) => ({
+        slot: { id: `${i}`, x: s.x, y: s.y },
+        label: s.label,
+        player: s.player === null ? null : { id: `${t}-${i}`, name: s.player },
+        overall: null,
+        outOfPosition: false,
+        rotating: s.rotating,
+      })),
+    }),
+  );
+  const names = shortNames(teams.flatMap((t) => t.slots.flatMap((s) => (s.player ? [s.player] : []))));
+  const [top, bottom] = teams;
+
+  return (
+    <main className={styles.screen}>
+      <header className={styles.header}>
+        <p>{game.groupName}</p>
+        <h1>{formatGameDate(game.startsAt)}</h1>
+        <p>{game.location}</p>
+      </header>
+      {teams.length === 2 && top && bottom ? (
+        <FaceOff field={game.field} top={top} bottom={bottom} shortNames={names} />
+      ) : (
+        <StackedPitches field={game.field} teams={teams} shortNames={names} />
+      )}
+      {game.reserves.length > 0 && (
+        <section className={styles.reserves}>
+          <h2>Reservas</h2>
+          <p>{game.reserves.join(", ")}</p>
+        </section>
+      )}
+    </main>
+  );
+}
