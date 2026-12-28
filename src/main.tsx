@@ -19,6 +19,7 @@ import { PlayersScreen } from "./features/players/PlayersScreen";
 import { PublicScreen } from "./features/public/PublicScreen";
 import { ForgotPasswordScreen, NewPasswordScreen } from "./features/session/PasswordResetScreens";
 import { SignInScreen, SignUpScreen } from "./features/session/SignInScreen";
+import { ShareScreen } from "./features/share/ShareScreen";
 import { TeamsScreen } from "./features/teams/TeamsScreen";
 
 startUpdates();
@@ -49,6 +50,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="presenca/novo-jogador" element={<NewPlayerForGame />} />
               <Route path="configurar" element={<ConfigureGame />} />
               <Route path="times" element={<TeamsScreen />} />
+              <Route path="imagem" element={<ShareScreen />} />
             </Route>
           </Route>
         </Route>

@@ -1,19 +1,17 @@
-import { useEffect, useState } from "react";
-import { Navigate } from "react-router";
+import { useState } from "react";
+import { Navigate, useNavigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate } from "../../domain/formatDate";
-import { groupTitle, overall, shownOverall } from "../../domain/overall";
-import { shareText } from "../../domain/shareText";
+import { groupTitle } from "../../domain/overall";
 import { shortNames } from "../../domain/shortNames";
 import type { DrawResult } from "../../domain/types";
 import { ActionBar, Button } from "../../ui/controls";
-import { copyText } from "../../ui/copyText";
 import { ChevronDownIcon } from "../../ui/icons";
 import { BackLink } from "../../ui/Screen";
 import { useGame } from "../games/GameLayout";
 import styles from "./TeamsScreen.module.css";
-import { useTeams } from "./useTeams";
-import { FieldView, FixedRow, ListView, StackedView, type Reserve } from "./views";
+import { outsideTeams, useTeams } from "./useTeams";
+import { FieldView, FixedRow, ListView, StackedView } from "./views";
 import { saveView, savedView, ViewSwitch, type View } from "./ViewSwitch";
 
 export function TeamsScreen() {
@@ -24,31 +22,16 @@ export function TeamsScreen() {
 function Teams({ result }: { result: DrawResult }) {
   const { group, sport } = useGroup();
   const { game, setGame } = useGame();
+  const navigate = useNavigate();
   const { formation } = game;
   const field = sport.config.fieldTypes.find((f) => f.id === game.fieldTypeId)!;
   const state = useTeams({ groupId: group.id, config: sport.config, game, result, setGame });
   const { players, teams, selected } = state;
   const [view, setView] = useState<View>(savedView);
   const [pair, setPair] = useState<[number, number]>([0, 1]);
-  const [copied, setCopied] = useState<boolean | null>(null);
 
-  useEffect(() => {
-    if (copied === null) return;
-    const timer = setTimeout(() => setCopied(null), 2500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  /** Quem não está em nenhum time. Sem `positionId`, vale a posição principal. */
-  const outside = (ids: string[], positionId?: string) =>
-    ids.flatMap((id): Reserve[] => {
-      const player = players.get(id);
-      if (!player) return [];
-      const at = positionId ?? player.primaryPositionId;
-      const position = sport.config.positions.find((p) => p.id === at)?.abbr ?? "";
-      return [{ id, name: player.name, position, overall: shownOverall(player, overall(sport.config, at, player.ratings))! }];
-    });
-  const reserves = outside(result.reserves);
-  const fixed = outside(result.fixed ?? [], sport.config.rotatingPositionId);
+  const reserves = outsideTeams(sport.config, players, result.reserves);
+  const fixed = outsideTeams(sport.config, players, result.fixed ?? [], sport.config.rotatingPositionId);
   const improvised = teams.flatMap((t) => t.slots).filter((s) => s.outOfPosition && s.player);
   const crowded = teams
     .map((t) => ({ name: t.name, unknown: t.slots.flatMap((s) => (s.player?.unknown ? [s.player.name] : [])) }))
@@ -68,20 +51,6 @@ function Teams({ result }: { result: DrawResult }) {
     selectedId: selected?.id ?? null,
     onSelect: state.select,
   };
-
-  async function copy() {
-    const text = shareText({
-      config: sport.config,
-      formation,
-      result,
-      names: new Map(game.players.map((p) => [p.id, p.name])),
-      title: group.name,
-      startsAt: game.startsAt,
-      location: game.location,
-      url: `${window.location.origin}/j/${game.publicSlug}`,
-    });
-    setCopied(await copyText(text));
-  }
 
   return (
     <main className={`${styles.screen} ${choosesPair ? styles.withPair : ""} ${fixed.length ? styles.withFixed : ""}`}>
@@ -131,7 +100,7 @@ function Teams({ result }: { result: DrawResult }) {
       {view === "list" && <ListView {...shared} />}
       {view === "stacked" && <StackedView {...shared} />}
 
-      <ActionBar error={state.error ?? (copied === false ? "Não foi possível copiar." : null)}>
+      <ActionBar error={state.error}>
         {selected ? (
           <>
             <p className={styles.hint} role="status">
@@ -144,8 +113,8 @@ function Teams({ result }: { result: DrawResult }) {
             <Button disabled={state.drawing} onClick={state.undo ?? state.redraw}>
               {state.undo ? "Desfazer sorteio" : "Sortear de novo"}
             </Button>
-            <Button onClick={copy}>
-              <span aria-live="polite">{copied ? "Copiado" : "Copiar"}</span>
+            <Button variant="primary" onClick={() => navigate("../imagem", { replace: true })}>
+              Compartilhar imagem
             </Button>
           </>
         )}

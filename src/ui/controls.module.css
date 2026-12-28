@@ -14,6 +14,13 @@
   cursor: default;
 }
 
+@media (max-width: 350px) {
+  .button {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+}
+
 .primary {
   border-color: var(--text);
   background: var(--text);

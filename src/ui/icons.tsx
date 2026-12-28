@@ -73,6 +73,21 @@ export const CloseIcon = () => (
   </Icon>
 );
 
+export const EyeIcon = () => (
+  <Icon size={22}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="2.75" />
+  </Icon>
+);
+
+export const EyeOffIcon = () => (
+  <Icon size={22}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="2.75" />
+    <path d="M4.5 19.5 19.5 4.5" />
+  </Icon>
+);
+
 export const CheckIcon = () => (
   <Icon size={18}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />

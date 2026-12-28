@@ -12,6 +12,7 @@ test("analytics não recebe ids, slug público nem parâmetros", () => {
     "/g/abc/jogadores/novo": "/g/:groupId/jogadores/novo",
     "/g/abc/jogadores/p1": "/g/:groupId/jogadores/:playerId",
     "/g/abc/jogos/novo": "/g/:groupId/jogos/novo",
+    "/g/abc/jogos/id1/imagem": "/g/:groupId/jogos/:gameId/imagem",
     "/g/abc/jogos/novo-id/times": "/g/:groupId/jogos/:gameId/times",
   };
   for (const [path, expected] of Object.entries(cases)) {

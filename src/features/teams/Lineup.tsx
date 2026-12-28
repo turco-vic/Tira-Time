@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { shownOverall, type SlotView } from "../../domain/overall";
+import { depthOf } from "./depth";
 import styles from "./Lineup.module.css";
 
 export type Bib = "light" | "dark";
@@ -32,9 +33,7 @@ type Props = {
 /** Um time sobre o gramado, do ataque (perto do meio) ao próprio gol. */
 export function Lineup({ team, bib, side, shortNames, selection }: Props) {
   const crowded = isCrowded(team);
-  const depths = team.slots.map((s) => s.slot.y);
-  const front = Math.min(...depths);
-  const span = Math.max(...depths) - front || 1;
+  const depth = depthOf(team.slots.map((s) => s.slot));
 
   return (
     <ul className={`${styles.lineup} ${styles[side]} ${styles[bib]} ${crowded ? styles.crowded : ""}`} aria-label={team.name}>
@@ -42,7 +41,7 @@ export function Lineup({ team, bib, side, shortNames, selection }: Props) {
         const { slot, label, player, overall, outOfPosition, rotating } = view;
         const style = {
           left: `${side === "top" ? 100 - slot.x : slot.x}%`,
-          "--depth": (slot.y - front) / span,
+          "--depth": depth(slot.y),
         } as React.CSSProperties;
         return (
           <li key={slot.id} className={styles.slot} style={style}>

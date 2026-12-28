@@ -1,9 +1,20 @@
 import { useState } from "react";
 import { games } from "../../data";
 import type { GameDetails } from "../../data/repositories";
-import { viewTeam } from "../../domain/overall";
+import { overall, shownOverall, viewTeam } from "../../domain/overall";
 import { swapPlayers } from "../../domain/swap";
-import type { DrawResult, SportConfig } from "../../domain/types";
+import type { DrawResult, RatedPlayer, SportConfig } from "../../domain/types";
+import type { Reserve } from "./views";
+
+/** Quem não está em nenhum time. Sem `positionId`, vale a posição principal. */
+export const outsideTeams = (config: SportConfig, players: ReadonlyMap<string, RatedPlayer>, ids: string[], positionId?: string) =>
+  ids.flatMap((id): Reserve[] => {
+    const player = players.get(id);
+    if (!player) return [];
+    const at = positionId ?? player.primaryPositionId;
+    const position = config.positions.find((p) => p.id === at)?.abbr ?? "";
+    return [{ id, name: player.name, position, overall: shownOverall(player, overall(config, at, player.ratings))! }];
+  });
 
 type Input = { groupId: string; config: SportConfig; game: GameDetails; result: DrawResult; setGame: (game: GameDetails) => void };
 
