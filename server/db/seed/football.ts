@@ -1,0 +1,157 @@
+import type { FieldShape, Formation, SportConfig } from "../../../src/domain/types.js";
+
+// Campos em metros, vistos de cima, atacando para cima.
+
+function markings(
+  width: number,
+  height: number,
+  opts: { circle: number; area: [number, number]; smallArea?: [number, number]; spot: number },
+): FieldShape[] {
+  const box = ([w, h]: [number, number]): FieldShape[] => [
+    { kind: "rect", x: (width - w) / 2, y: 0, width: w, height: h },
+    { kind: "rect", x: (width - w) / 2, y: height - h, width: w, height: h },
+  ];
+  return [
+    { kind: "rect", x: 0, y: 0, width, height },
+    { kind: "line", x1: 0, y1: height / 2, x2: width, y2: height / 2 },
+    { kind: "circle", cx: width / 2, cy: height / 2, r: opts.circle },
+    { kind: "circle", cx: width / 2, cy: height / 2, r: 0.3, filled: true },
+    ...box(opts.area),
+    ...(opts.smallArea ? box(opts.smallArea) : []),
+    { kind: "circle", cx: width / 2, cy: opts.spot, r: 0.3, filled: true },
+    { kind: "circle", cx: width / 2, cy: height - opts.spot, r: 0.3, filled: true },
+  ];
+}
+
+/** Áreas da quadra: arcos de 6 m a partir das traves (gol de 3 m). */
+const courtAreas: FieldShape[] = [
+  { kind: "path", d: "M2.5 0 A6 6 0 0 0 8.5 6 H11.5 A6 6 0 0 0 17.5 0" },
+  { kind: "path", d: "M2.5 40 A6 6 0 0 1 8.5 34 H11.5 A6 6 0 0 1 17.5 40" },
+];
+
+const court = markings(20, 40, { circle: 3, area: [0, 0], spot: 6 }).filter(
+  (s) => !(s.kind === "rect" && s.width === 0),
+);
+
+type Place = [positionId: string, x: number, y: number, label?: string];
+
+/** Todas começam com o goleiro. As demais vagas vão da defesa ao ataque. */
+function formation(fieldTypeId: string, name: string, places: Place[]): Formation {
+  const used = new Map<string, number>();
+  const slots = ([["gol", 50, 91], ...places] as Place[]).map(([positionId, x, y, label]) => {
+    const key = (label ?? positionId).toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(" ", "-");
+    const n = (used.get(key) ?? 0) + 1;
+    used.set(key, n);
+    return { id: n > 1 ? `${key}-${n}` : key, positionId, x, y, ...(label ? { label } : {}) };
+  });
+  return { id: `${fieldTypeId}-${slots.length}-${name}`, name, fieldTypeId, playerCount: slots.length, slots };
+}
+
+const pair = (positionId: string, x: number, y: number, label?: string): Place[] => [
+  [positionId, x, y, label && `${label} E`],
+  [positionId, 100 - x, y, label && `${label} D`],
+];
+const same = (positionId: string, x: number, y: number, label?: string): Place[] => [
+  [positionId, x, y, label],
+  [positionId, 100 - x, y, label],
+];
+
+const backFour = [...pair("lat", 11, 69, "LAT"), ...same("zag", 34, 77)];
+
+// A primeira de cada número é a que vem selecionada.
+const formations: Formation[] = [
+  formation("campo", "4-3-3", [...pair("lat", 11, 69, "LAT"), ...same("zag", 34, 74), ["vol", 50, 57], ...same("mc", 30, 40), ...pair("ponta", 14, 22, "PON"), ["ca", 50, 14]]),
+  formation("campo", "4-4-2", [...backFour, ...same("vol", 38, 45), ...same("mc", 14, 36), ...same("ca", 36, 12)]),
+  formation("campo", "4-3-2", [...backFour, ["vol", 50, 55], ...same("mc", 26, 45), ...same("ca", 36, 13)]),
+  formation("campo", "4-4-1", [...backFour, ...same("vol", 38, 45), ...same("mc", 14, 36), ["ca", 50, 13]]),
+  formation("campo", "4-3-1", [...backFour, ["vol", 50, 55], ...same("mc", 26, 45), ["ca", 50, 13]]),
+  formation("campo", "4-2-2", [...backFour, ...same("mc", 34, 45), ...same("ca", 34, 13)]),
+  formation("campo", "2-3-2", [...same("zag", 34, 77), ["vol", 50, 55], ...same("mc", 16, 45), ...same("ca", 34, 13)]),
+  formation("campo", "4-2-1", [...pair("lat", 13, 67, "LAT"), ...same("zag", 34, 77), ...same("mc", 34, 45), ["ca", 50, 13]]),
+
+  formation("society", "2-4-2", [...same("zag", 34, 77), ...pair("lat", 11, 50, "ALA"), ...same("mc", 37, 45), ...same("ca", 34, 13)]),
+  formation("society", "4-3-1", [...pair("lat", 11, 69, "ALA"), ...same("zag", 34, 77), ["vol", 50, 55], ...same("mc", 26, 45), ["ca", 50, 13]]),
+  formation("society", "2-3-2", [...same("zag", 32, 75), ...pair("lat", 15, 46, "ALA"), ["mc", 50, 50], ...same("ca", 32, 18)]),
+  formation("society", "2-4-1", [...same("zag", 32, 78), ...pair("lat", 13, 50, "ALA"), ...same("mc", 38, 46), ["ca", 50, 14]]),
+  formation("society", "2-3-1", [...same("zag", 30, 72), ...pair("lat", 15, 46, "ALA"), ["mc", 50, 50], ["ca", 50, 20]]),
+  formation("society", "3-2-1", [...same("zag", 22, 74), ["zag", 50, 62], ...same("mc", 30, 42), ["ca", 50, 20]]),
+  formation("society", "2-2-1", [...same("zag", 30, 72), ...pair("lat", 18, 44, "ALA"), ["ca", 50, 20]]),
+  formation("society", "2-1-2", [...same("zag", 30, 72), ["mc", 50, 48], ...same("ca", 30, 20)]),
+  formation("society", "2-1-1", [...same("zag", 30, 72), ["mc", 50, 49], ["ca", 50, 20]]),
+  formation("society", "1-2-1", [["zag", 50, 62], ...pair("lat", 18, 44, "ALA"), ["ca", 50, 20]]),
+
+  formation("quadra", "2-3-1", [...same("vol", 30, 72, "FIXO"), ...pair("lat", 15, 46, "ALA"), ["mc", 50, 50], ["ca", 50, 20, "PIVÔ"]]),
+  formation("quadra", "2-2-2", [...same("vol", 30, 74, "FIXO"), ...pair("lat", 18, 46, "ALA"), ...same("ca", 34, 20, "PIVÔ")]),
+  formation("quadra", "2-2-1", [...same("vol", 30, 72, "FIXO"), ...pair("lat", 18, 44, "ALA"), ["ca", 50, 20, "PIVÔ"]]),
+  formation("quadra", "1-2-2", [["vol", 50, 62, "FIXO"], ...pair("lat", 16, 46, "ALA"), ...same("ca", 32, 18, "PIVÔ")]),
+  formation("quadra", "1-2-1", [["vol", 50, 62, "FIXO"], ...pair("lat", 18, 44, "ALA"), ["ca", 50, 22, "PIVÔ"]]),
+  formation("quadra", "2-2", [...same("vol", 28, 66, "FIXO"), ...pair("lat", 28, 26, "ALA")]),
+  formation("quadra", "1-2", [["vol", 50, 62, "FIXO"], ...pair("lat", 22, 32, "ALA")]),
+  formation("quadra", "2-1", [...same("vol", 28, 66, "FIXO"), ["ca", 50, 24, "PIVÔ"]]),
+];
+
+export const football: { id: string; name: string; config: SportConfig } = {
+  id: "futebol",
+  name: "Futebol",
+  config: {
+    attributes: [
+      { id: "vel", name: "Velocidade", abbr: "VEL" },
+      { id: "for", name: "Força", abbr: "FOR" },
+      { id: "agi", name: "Agilidade", abbr: "AGI" },
+      { id: "ref", name: "Reflexo", abbr: "REF" },
+      { id: "pas", name: "Passe", abbr: "PAS" },
+      { id: "fin", name: "Finalização", abbr: "FIN" },
+      { id: "dri", name: "Drible", abbr: "DRI" },
+      { id: "def", name: "Defesa", abbr: "DEF" },
+    ],
+    areas: [
+      { id: "gol", name: "Gol" },
+      { id: "defesa", name: "Defesa" },
+      { id: "meio", name: "Meio" },
+      { id: "ataque", name: "Ataque" },
+    ],
+    positions: [
+      { id: "gol", name: "Goleiro", abbr: "GOL", areaId: "gol", weights: { ref: 50, agi: 30, for: 20 } },
+      { id: "zag", name: "Zagueiro", abbr: "ZAG", areaId: "defesa", weights: { def: 45, for: 35, vel: 10, pas: 10 } },
+      { id: "lat", name: "Lateral / Ala", abbr: "LAT", areaId: "defesa", weights: { vel: 35, def: 25, pas: 20, agi: 20 } },
+      { id: "vol", name: "Volante / Fixo", abbr: "VOL", areaId: "meio", weights: { def: 40, pas: 30, for: 20, agi: 10 } },
+      { id: "mc", name: "Meia", abbr: "MC", areaId: "meio", weights: { pas: 40, dri: 20, agi: 20, def: 10, fin: 10 } },
+      { id: "ponta", name: "Ponta", abbr: "PON", areaId: "ataque", weights: { vel: 35, dri: 35, fin: 20, agi: 10 } },
+      { id: "ca", name: "Centroavante / Pivô", abbr: "CA", areaId: "ataque", weights: { fin: 50, for: 25, agi: 15, dri: 10 } },
+    ],
+    fieldTypes: [
+      {
+        id: "campo",
+        name: "Campo",
+        width: 68,
+        height: 105,
+        minPlayers: 8,
+        maxPlayers: 11,
+        defaultPlayers: 11,
+        shapes: markings(68, 105, { circle: 9.15, area: [40.3, 16.5], smallArea: [18.3, 5.5], spot: 11 }),
+      },
+      {
+        id: "society",
+        name: "Society",
+        width: 35,
+        height: 55,
+        minPlayers: 5,
+        maxPlayers: 9,
+        defaultPlayers: 7,
+        shapes: markings(35, 55, { circle: 5, area: [18, 8], spot: 7 }),
+      },
+      {
+        id: "quadra",
+        name: "Quadra",
+        width: 20,
+        height: 40,
+        minPlayers: 4,
+        maxPlayers: 7,
+        defaultPlayers: 5,
+        shapes: [...court, ...courtAreas],
+      },
+    ],
+    formations,
+    rotatingPositionId: "gol",
+  },
+};
