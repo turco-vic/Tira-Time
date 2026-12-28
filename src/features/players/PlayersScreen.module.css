@@ -1,0 +1,28 @@
+.empty {
+  color: var(--muted);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.position {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.row b {
+  width: 32px;
+  font: 600 24px/1 var(--display);
+  text-align: right;
+}
