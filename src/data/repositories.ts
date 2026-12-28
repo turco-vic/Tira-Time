@@ -1,0 +1,67 @@
+import type { DrawMode, DrawResult, FieldType, Formation, RatedPlayer, SportConfig } from "../domain/types";
+
+// As telas só conhecem estas interfaces. A troca de implementação acontece em ./index.ts.
+
+export type User = { id: string; name: string; email: string };
+export type Sport = { id: string; name: string; config: SportConfig };
+export type Group = { id: string; name: string; sportId: string; role: "owner" | "admin" };
+export type PlayerInput = Omit<RatedPlayer, "id">;
+
+export type GameSettings = {
+  startsAt: string;
+  location: string | null;
+  fieldTypeId: string;
+  playersPerTeam: number;
+  teamCount: number;
+  drawMode: DrawMode;
+};
+type StoredGame = GameSettings & { id: string; formation: Formation; publicSlug: string };
+export type GameSummary = StoredGame & { playerCount: number; drawn: boolean };
+export type GameDetails = StoredGame & { players: RatedPlayer[]; drawResult: DrawResult | null };
+export type GameInput = GameSettings & { formationId: string; playerIds: string[] };
+
+export type PublicGame = {
+  groupName: string;
+  startsAt: string;
+  location: string | null;
+  field: Pick<FieldType, "width" | "height" | "shapes">;
+  teams: { name: string; slots: { label: string; x: number; y: number; player: string | null; rotating: boolean }[] }[];
+  reserves: string[];
+};
+
+export interface SessionRepository {
+  me(): Promise<User>;
+  /** Leva o navegador para a tela de login. */
+  signIn(): Promise<void>;
+  signOut(): Promise<void>;
+}
+
+export interface GroupRepository {
+  sports(): Promise<Sport[]>;
+  list(): Promise<Group[]>;
+  create(input: { name: string; sportId: string }): Promise<Group>;
+}
+
+export interface PlayerRepository {
+  list(groupId: string): Promise<RatedPlayer[]>;
+  create(groupId: string, input: PlayerInput): Promise<RatedPlayer>;
+  update(groupId: string, id: string, input: PlayerInput): Promise<RatedPlayer>;
+  remove(groupId: string, id: string): Promise<void>;
+}
+
+export interface GameRepository {
+  list(groupId: string): Promise<GameSummary[]>;
+  get(groupId: string, id: string): Promise<GameDetails>;
+  create(groupId: string, input: GameInput): Promise<GameDetails>;
+  /** Mudança que apaga o sorteio falha com DrawWouldBeLost, a não ser que `discardDraw` seja verdadeiro. */
+  update(groupId: string, id: string, input: Partial<GameInput>, discardDraw: boolean): Promise<GameDetails>;
+  remove(groupId: string, id: string): Promise<void>;
+  draw(groupId: string, id: string): Promise<GameDetails>;
+  saveResult(groupId: string, id: string, result: DrawResult): Promise<GameDetails>;
+  public(slug: string): Promise<PublicGame>;
+}
+
+export class RepositoryError extends Error {}
+export class NotSignedIn extends RepositoryError {}
+export class NotFound extends RepositoryError {}
+export class DrawWouldBeLost extends RepositoryError {}
