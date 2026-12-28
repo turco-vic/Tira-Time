@@ -1,0 +1,98 @@
+/**
+ * Quem joga a próxima partida com 3 ou mais times.
+ * loserLeaves: quem perde sai. rotation: todos os confrontos se revezam, sem olhar o placar.
+ */
+export const MATCH_RULES = ["loserLeaves", "rotation"] as const;
+export type MatchRule = (typeof MATCH_RULES)[number];
+
+/** `team`: time que recebeu o ponto. `playerId` nulo: sem autor registrado, ou gol contra. */
+export type Goal = { team: number; playerId: string | null; ownGoal: boolean };
+
+/** Times são índices em `DrawResult.teams`. */
+export type Match = {
+  id: string;
+  teamA: number;
+  teamB: number;
+  scoreA: number;
+  scoreB: number;
+  finished: boolean;
+  /** Só os gols com autor. Podem ser menos que o placar. */
+  goals: Goal[];
+};
+
+export const MAX_SCORE = 99;
+
+type Result = Pick<Match, "teamA" | "teamB" | "scoreA" | "scoreB">;
+/** `leaves`: quem saiu pela regra "quem perde sai". */
+export type NextMatch = { teams: [number, number]; leaves: number | null; draw: boolean };
+
+const has = (match: Result, team: number) => match.teamA === team || match.teamB === team;
+const lastPlayed = (played: Result[], team: number) => played.findLastIndex((m) => has(m, team));
+const total = (played: Result[], team: number) => played.filter((m) => has(m, team)).length;
+
+/** Quantas partidas seguidas o time jogou até agora. */
+function streak(played: Result[], team: number) {
+  let count = 0;
+  while (count < played.length && has(played[played.length - 1 - count]!, team)) count++;
+  return count;
+}
+
+/** Ordena por uma lista de critérios, do mais para o menos importante. */
+const compare = (a: number[], b: number[]) => {
+  for (const [i, value] of a.entries()) if (value !== b[i]) return value - b[i]!;
+  return 0;
+};
+
+/** Sugestão para a próxima partida. `played`: as encerradas, na ordem em que aconteceram. */
+export function nextMatch(teamCount: number, rule: MatchRule, played: Result[]): NextMatch {
+  const teams = Array.from({ length: teamCount }, (_, i) => i);
+  const last = played.at(-1);
+  if (teamCount === 2 || !last) return { teams: [0, 1], leaves: null, draw: false };
+
+  if (rule === "rotation") {
+    // O confronto que menos aconteceu; entre iguais, o de quem está parado há mais tempo.
+    const pairs = teams.flatMap((a) => teams.slice(a + 1).map((b): [number, number] => [a, b]));
+    const order = ([a, b]: [number, number]) => {
+      const rest = [lastPlayed(played, a), lastPlayed(played, b)] as const;
+      return [played.filter((m) => has(m, a) && has(m, b)).length, Math.max(...rest), rest[0] + rest[1]];
+    };
+    return { teams: pairs.sort((x, y) => compare(order(x), order(y)))[0]!, leaves: null, draw: false };
+  }
+
+  const { teamA, teamB, scoreA, scoreB } = last;
+  const draw = scoreA === scoreB;
+  // No empate sai quem jogou mais seguido; se for igual, quem jogou mais no total; depois, o segundo da partida.
+  const tired = (team: number) => [-streak(played, team), -total(played, team)];
+  const leaves = draw ? (compare(tired(teamA), tired(teamB)) < 0 ? teamA : teamB) : scoreA > scoreB ? teamB : teamA;
+  const stays = leaves === teamA ? teamB : teamA;
+  const next = teams.filter((t) => !has(last, t)).sort((a, b) => lastPlayed(played, a) - lastPlayed(played, b))[0]!;
+  return { teams: [stays, next], leaves, draw };
+}
+
+/** Muda o placar de um time. Se diminuir, os últimos autores que não cabem mais saem junto. */
+export function withScore(match: Match, team: number, score: number): Match {
+  let room = score;
+  return {
+    ...match,
+    [team === match.teamA ? "scoreA" : "scoreB"]: score,
+    goals: match.goals.filter((g) => g.team !== team || room-- > 0),
+  };
+}
+
+/** Partidas, vitórias e artilheiros, contando só o que já foi encerrado. */
+export function summarize(teamCount: number, matches: Match[]) {
+  const finished = matches.filter((m) => m.finished);
+  const scorers = new Map<string, number>();
+  for (const { playerId, ownGoal } of finished.flatMap((m) => m.goals)) {
+    if (playerId && !ownGoal) scorers.set(playerId, (scorers.get(playerId) ?? 0) + 1);
+  }
+  return {
+    matches: finished.length,
+    teams: Array.from({ length: teamCount }, (_, team) => ({
+      team,
+      played: total(finished, team),
+      wins: finished.filter((m) => (m.teamA === team && m.scoreA > m.scoreB) || (m.teamB === team && m.scoreB > m.scoreA)).length,
+    })).sort((a, b) => b.wins - a.wins || a.played - b.played),
+    scorers: [...scorers].map(([playerId, goals]) => ({ playerId, goals })).sort((a, b) => b.goals - a.goals),
+  };
+}

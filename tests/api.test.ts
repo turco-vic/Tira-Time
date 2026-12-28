@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { gameMatches, goals, groupMembers, playerSportProfiles } from "../server/db/schema.js";
@@ -18,6 +19,8 @@ const playerBody = (name: string, primaryPositionId = "zag", value = 3) => ({
 const gameBody = (playerIds: string[]) => ({
   startsAt: "2026-12-30T20:00:00-03:00", location: "Arena", fieldTypeId: "quadra", playersPerTeam: 5, teamCount: 2, drawMode: "balanced", playerIds,
 });
+
+const matchBody = (change = {}) => ({ teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, finished: false, goals: [] as object[], ...change });
 
 async function newGroup(call: Call, count = 11) {
   const group = (await call("POST", "/groups", { name: "Quarta", sportId: "futebol" })).body;
@@ -62,6 +65,7 @@ test("quem não é admin recebe 404 em todas as rotas do grupo, e nada muda", as
     ["GET", `${path}/games`], ["POST", `${path}/games`, gameBody([])],
     ["GET", `${path}/games/${game.id}`], ["PATCH", `${path}/games/${game.id}`, { teamCount: 3 }], ["DELETE", `${path}/games/${game.id}`],
     ["POST", `${path}/games/${game.id}/draw`], ["PUT", `${path}/games/${game.id}/result`, { teams: [], reserves: [] }],
+    ["PUT", `${path}/games/${game.id}/matches/${randomUUID()}`, matchBody()], ["DELETE", `${path}/games/${game.id}/matches/${randomUUID()}`],
   ];
   for (const [method, url, body] of calls) assert.equal((await bia(method, url, body)).status, 404, `${method} ${url}`);
   assert.equal((await ana("GET", `${path}/games/${game.id}`)).text, before);
@@ -201,7 +205,7 @@ test("jogo: cria, sorteia, troca e mostra no link público sem notas", async () 
 
   const page = await api.anonymous("GET", publicUrl);
   assert.equal(page.status, 200);
-  assert.deepEqual(Object.keys(page.body).sort(), ["field", "fixed", "groupName", "location", "reserves", "startsAt", "teams"]);
+  assert.deepEqual(Object.keys(page.body).sort(), ["field", "fixed", "groupName", "location", "matchMinutes", "matches", "reserves", "startsAt", "teams"]);
   assert.deepEqual(Object.keys(page.body.teams[0].slots[0]).sort(), ["label", "player", "rotating", "short", "x", "y"]);
   assert.doesNotMatch(page.text, /rating|overall|weight|email|ana@/i);
   for (const id of ids) assert.ok(!page.text.includes(id));
@@ -301,6 +305,68 @@ test("admin convidado usa o grupo, mas só o dono apaga, mesmo com gols", async 
   assert.equal((await ana("DELETE", path)).status, 204);
   assert.equal((await ana("GET", path)).status, 404);
   assert.equal((await api.db.select().from(groupMembers).where(eq(groupMembers.groupId, id))).length, 0);
+});
+
+test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra só o placar no link público", async () => {
+  const { path, ids } = await newGroup(ana);
+  const created = (await ana("POST", `${path}/games`, gameBody(ids))).body;
+  assert.deepEqual([created.matchMinutes, created.matchRule, created.matches], [10, "loserLeaves", []]);
+  const url = `${path}/games/${created.id}`;
+  const [first, second] = [randomUUID(), randomUUID()];
+  const put = (id: string, change?: object) => ana("PUT", `${url}/matches/${id}`, matchBody(change));
+  assert.equal((await put(first)).status, 409, "sem sorteio não há times");
+  await ana("POST", `${url}/draw`);
+
+  assert.equal((await put(first)).status, 204);
+  const goals = [2, 0, 1].map((i) => ({ team: 0, playerId: ids[i], ownGoal: false }));
+  const played = { scoreA: 4, scoreB: 1, finished: true, goals: [...goals, { team: 1, playerId: null, ownGoal: true }] };
+  for (let i = 0; i < 2; i++) assert.equal((await put(first, played)).status, 204);
+  assert.equal((await put(second)).status, 204);
+  const { matches } = (await ana("GET", url)).body;
+  assert.deepEqual(matches, [{ id: first, ...matchBody(played) }, { id: second, ...matchBody() }]);
+
+  for (const bad of [
+    { teamB: 0 }, { teamB: 2 }, { teamA: -1 }, { scoreA: -1 }, { scoreA: 100 }, { finished: undefined },
+    { goals: [goals[0]] }, { scoreA: 1, goals: [{ ...goals[0], team: 2 }] }, { scoreA: 1, goals: [{ ...goals[0], playerId: randomUUID() }] },
+  ]) {
+    assert.equal((await put(second, bad)).status, 400, JSON.stringify(bad));
+  }
+
+  const page = await api.anonymous("GET", `/public/games/${created.publicSlug}`);
+  assert.deepEqual(page.body.matches, [
+    { teamA: 0, teamB: 1, scoreA: 4, scoreB: 1, finished: true },
+    { teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, finished: false },
+  ]);
+  for (const id of [...ids, first, second]) assert.ok(!page.text.includes(id));
+
+  assert.equal((await ana("PATCH", url, { matchMinutes: 7, matchRule: "rotation" })).body.matches.length, 2, "duração e regra não mexem no sorteio");
+  for (const bad of [{ matchMinutes: 0 }, { matchMinutes: 91 }, { matchRule: "x" }]) assert.equal((await ana("PATCH", url, bad)).status, 400);
+  for (let i = 0; i < 2; i++) assert.equal((await ana("DELETE", `${url}/matches/${second}`)).status, 204);
+  assert.deepEqual((await ana("GET", url)).body.matches.map((m: { id: string }) => m.id), [first]);
+});
+
+test("partidas: outro jogo não alcança, e sortear de novo só apaga com confirmação", async () => {
+  const { path, ids } = await newGroup(ana);
+  const newGame = async () => {
+    const url = `${path}/games/${(await ana("POST", `${path}/games`, gameBody(ids))).body.id}`;
+    await ana("POST", `${url}/draw`);
+    return url;
+  };
+  const [a, b] = [await newGame(), await newGame()];
+  const id = randomUUID();
+  await ana("PUT", `${a}/matches/${id}`, matchBody({ scoreA: 1, goals: [{ team: 0, playerId: ids[0], ownGoal: false }] }));
+  assert.equal((await ana("PUT", `${b}/matches/${id}`, matchBody())).status, 404);
+  await ana("DELETE", `${b}/matches/${id}`);
+  const saved = (await ana("GET", a)).body;
+  assert.equal(saved.matches[0].goals.length, 1);
+
+  assert.equal((await ana("POST", `${a}/draw`)).status, 409);
+  assert.deepEqual((await ana("GET", a)).body, saved);
+  assert.deepEqual((await ana("POST", `${a}/draw?discardMatches=true`)).body.matches, []);
+  assert.deepEqual((await ana("GET", a)).body.matches, []);
+
+  await ana("PUT", `${a}/matches/${id}`, matchBody());
+  assert.deepEqual((await ana("PATCH", a, { teamCount: 3, discardDraw: true })).body.matches, []);
 });
 
 test("grupo com esporte inexistente é recusado", async () => {

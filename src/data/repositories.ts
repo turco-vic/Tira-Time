@@ -1,3 +1,4 @@
+import type { Match, MatchRule } from "../domain/matches";
 import type { ShownName } from "../domain/playerNames";
 import type { DrawMode, DrawResult, FieldType, Formation, RatedPlayer, RotatingMode, SportConfig } from "../domain/types";
 
@@ -17,10 +18,11 @@ export type GameSettings = {
   drawMode: DrawMode;
   rotatingMode: RotatingMode;
 };
-type StoredGame = GameSettings & { id: string; formation: Formation; publicSlug: string };
+export type MatchSettings = { matchMinutes: number; matchRule: MatchRule };
+type StoredGame = GameSettings & MatchSettings & { id: string; formation: Formation; publicSlug: string };
 export type GameSummary = StoredGame & { playerCount: number; drawn: boolean };
-export type GameDetails = StoredGame & { players: (RatedPlayer & ShownName)[]; drawResult: DrawResult | null };
-export type GameInput = GameSettings & { formationId: string; playerIds: string[] };
+export type GameDetails = StoredGame & { players: (RatedPlayer & ShownName)[]; drawResult: DrawResult | null; matches: Match[] };
+export type GameInput = GameSettings & Partial<MatchSettings> & { formationId: string; playerIds: string[] };
 
 export type PublicGame = {
   groupName: string;
@@ -31,6 +33,9 @@ export type PublicGame = {
   /** Fixos no campo, que não são de nenhum time. */
   fixed: { title: string; players: string[] } | null;
   reserves: string[];
+  matchMinutes: number;
+  /** Times são índices em `teams`. */
+  matches: Omit<Match, "id" | "goals">[];
 };
 
 export interface SessionRepository {
@@ -65,12 +70,18 @@ export interface GameRepository {
   /** Mudança que apaga o sorteio falha com DrawWouldBeLost, a não ser que `discardDraw` seja verdadeiro. */
   update(groupId: string, id: string, input: Partial<GameInput>, discardDraw: boolean): Promise<GameDetails>;
   remove(groupId: string, id: string): Promise<void>;
-  draw(groupId: string, id: string): Promise<GameDetails>;
+  /** Com partidas registradas, falha se `discardMatches` não for verdadeiro. */
+  draw(groupId: string, id: string, discardMatches?: boolean): Promise<GameDetails>;
   saveResult(groupId: string, id: string, result: DrawResult): Promise<GameDetails>;
+  /** Cria ou substitui a partida com este id. */
+  saveMatch(groupId: string, id: string, match: Match): Promise<void>;
+  removeMatch(groupId: string, id: string, matchId: string): Promise<void>;
   public(slug: string): Promise<PublicGame>;
 }
 
 export class RepositoryError extends Error {}
 export class NotSignedIn extends RepositoryError {}
-export class NotFound extends RepositoryError {}
+/** A API entendeu o pedido e não aceitou: repetir não adianta. */
+export class Refused extends RepositoryError {}
+export class NotFound extends Refused {}
 export class DrawWouldBeLost extends RepositoryError {}

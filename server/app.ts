@@ -7,6 +7,7 @@ import { groupMembers, groups, sports } from "./db/schema.js";
 import { fail, uuidParam } from "./http.js";
 import { gameRoutes } from "./routes/games.js";
 import { groupRoutes, userRoutes } from "./routes/groups.js";
+import { matchRoutes } from "./routes/matches.js";
 import { playerRoutes } from "./routes/players.js";
 import { publicRoutes } from "./routes/public.js";
 
@@ -62,6 +63,7 @@ export function createApp(deps: Deps) {
   // Daqui para baixo, tudo exige ser admin do grupo
   app.use("/groups/:groupId/*", requireGroupAdmin);
   app.route("/groups/:groupId/players", playerRoutes(deps));
+  app.route("/groups/:groupId/games/:gameId/matches", matchRoutes(deps));
   app.route("/groups/:groupId/games", gameRoutes(deps));
   app.route("/groups/:groupId", groupRoutes(deps));
 

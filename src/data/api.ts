@@ -2,6 +2,7 @@ import {
   DrawWouldBeLost,
   NotFound,
   NotSignedIn,
+  Refused,
   RepositoryError,
   type GameRepository,
   type GroupRepository,
@@ -30,10 +31,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (response.status === 404) throw new NotFound("Não encontrado.");
   const { error } = await response.json().catch(() => ({ error: null }));
   if (response.status === 400 && String(error).startsWith("Dados inválidos")) {
-    throw new RepositoryError("O app não aceitou esses dados. Feche, abra de novo e tente outra vez.");
+    throw new Refused("O app não aceitou esses dados. Feche, abra de novo e tente outra vez.");
   }
-  const known = response.status < 500 && typeof error === "string";
-  throw new RepositoryError(known ? error : "Algo deu errado. Tente de novo.");
+  if (response.status < 500 && typeof error === "string") throw new Refused(error);
+  throw new RepositoryError("Algo deu errado. Tente de novo.");
 }
 
 /** Códigos do Better Auth. Nenhuma mensagem de login diz se foi o email ou a senha. */
@@ -103,7 +104,9 @@ export const games: GameRepository = {
     }
   },
   remove: (groupId, id) => request("DELETE", `${gamesPath(groupId)}/${id}`),
-  draw: (groupId, id) => request("POST", `${gamesPath(groupId)}/${id}/draw`),
+  draw: (groupId, id, discardMatches = false) => request("POST", `${gamesPath(groupId)}/${id}/draw${discardMatches ? "?discardMatches=true" : ""}`),
+  saveMatch: (groupId, id, { id: matchId, ...match }) => request("PUT", `${gamesPath(groupId)}/${id}/matches/${matchId}`, match),
+  removeMatch: (groupId, id, matchId) => request("DELETE", `${gamesPath(groupId)}/${id}/matches/${matchId}`),
   saveResult: (groupId, id, result) => request("PUT", `${gamesPath(groupId)}/${id}/result`, result),
   public: (slug) => request("GET", `/public/games/${encodeURIComponent(slug)}`),
 };

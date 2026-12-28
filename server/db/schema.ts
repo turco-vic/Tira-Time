@@ -14,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.js";
+import { MATCH_RULES } from "../../src/domain/matches.js";
 import { ROTATING_MODES, type DrawResult, type Formation, type Ratings, type SportConfig } from "../../src/domain/types.js";
 
 export * from "./auth-schema.js";
@@ -27,6 +28,7 @@ const updatedAt = timestamp("updated_at", { withTimezone: true })
 export const memberRole = pgEnum("member_role", ["owner", "admin"]);
 export const drawMode = pgEnum("draw_mode", ["balanced", "random"]);
 export const rotatingMode = pgEnum("rotating_mode", ROTATING_MODES);
+export const matchRule = pgEnum("match_rule", MATCH_RULES);
 
 /** Populada pelo seed. */
 export const sports = pgTable("sports", {
@@ -114,6 +116,10 @@ export const games = pgTable(
     teamCount: integer("team_count").notNull().default(2),
     drawMode: drawMode("draw_mode").notNull().default("balanced"),
     rotatingMode: rotatingMode("rotating_mode").notNull().default("team"),
+    /** Duração combinada de cada partida. */
+    matchMinutes: integer("match_minutes").notNull().default(10),
+    /** Só faz diferença com 3 ou mais times. */
+    matchRule: matchRule("match_rule").notNull().default("loserLeaves"),
     /** Nulo até o primeiro sorteio. */
     drawResult: jsonb("draw_result").$type<DrawResult>(),
     /** nanoid de 16 caracteres, gerado na API. Nunca sequencial. */
@@ -124,6 +130,7 @@ export const games = pgTable(
   (t) => [
     index("games_group_date_idx").on(t.groupId, t.startsAt),
     check("games_team_count_min", sql`${t.teamCount} >= 2`),
+    check("games_match_minutes_min", sql`${t.matchMinutes} >= 1`),
   ],
 );
 
@@ -140,8 +147,6 @@ export const gamePlayers = pgTable(
   ],
 );
 
-// ---- v1.1: placar e gols (sem rota e sem tela por enquanto) ----
-
 /** Um confronto dentro do jogo. Com 3+ times, um jogo tem vários. */
 export const gameMatches = pgTable(
   "game_matches",
@@ -153,6 +158,8 @@ export const gameMatches = pgTable(
     teamB: integer("team_b").notNull(),
     scoreA: integer("score_a").notNull().default(0),
     scoreB: integer("score_b").notNull().default(0),
+    /** Nulo: em andamento. */
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
     createdAt,
   },
   (t) => [

@@ -6,13 +6,15 @@ import { z } from "zod";
 import { draw } from "../../src/domain/draw/draw.js";
 import { chooseFormation, sizeLimits } from "../../src/domain/formations.js";
 import { countFixed } from "../../src/domain/gameOptions.js";
+import { MATCH_RULES } from "../../src/domain/matches.js";
 import { averageRatings } from "../../src/domain/overall.js";
 import { playerNames } from "../../src/domain/playerNames.js";
 import { isValidResult, refreshRotating } from "../../src/domain/swap.js";
 import { ROTATING_MODES, type Formation, type RatedPlayer, type RotatingMode, type SportConfig } from "../../src/domain/types.js";
 import type { CurrentGroup, Deps, GroupEnv } from "../context.js";
-import { gamePlayers, games, players, playerSportProfiles } from "../db/schema.js";
+import { gameMatches, gamePlayers, games, players, playerSportProfiles } from "../db/schema.js";
 import { fail, readBody, uuidParam } from "../http.js";
+import { loadMatches } from "./matches.js";
 import { playerColumns, selectPlayers } from "./players.js";
 
 const MIN_PER_TEAM = 2;
@@ -28,6 +30,8 @@ const gameBody = (config: SportConfig) =>
     teamCount: z.int().min(2).max(8),
     drawMode: z.enum(["balanced", "random"]),
     rotatingMode: z.enum(ROTATING_MODES).optional(),
+    matchMinutes: z.int().min(1).max(90).optional(),
+    matchRule: z.enum(MATCH_RULES).optional(),
     playerIds: z.array(z.guid()).max(200).transform((ids) => [...new Set(ids)]),
   });
 
@@ -47,6 +51,8 @@ const summary = {
   teamCount: games.teamCount,
   drawMode: games.drawMode,
   rotatingMode: games.rotatingMode,
+  matchMinutes: games.matchMinutes,
+  matchRule: games.matchRule,
   publicSlug: games.publicSlug,
 };
 
@@ -56,7 +62,7 @@ export function gameRoutes({ db, atomic }: Deps) {
   const inGroup = (group: CurrentGroup, gameId: string) => and(eq(games.id, gameId), eq(games.groupId, group.id));
 
   async function loadGame(group: CurrentGroup, gameId: string) {
-    const [[game], present, everyone] = await Promise.all([
+    const [[game], present, everyone, matches] = await Promise.all([
       db.select({ ...summary, drawResult: games.drawResult }).from(games).where(inGroup(group, gameId)),
       // Inclui arquivados: quem já estava no jogo continua nele.
       db
@@ -70,13 +76,18 @@ export function gameRoutes({ db, atomic }: Deps) {
         .where(eq(gamePlayers.gameId, gameId))
         .orderBy(asc(players.name)) as Promise<RatedPlayer[]>,
       selectPlayers(db, group).where(and(eq(players.groupId, group.id), isNull(players.archivedAt))),
+      loadMatches(db, gameId),
     ]);
     if (!game) throw fail(404, "Jogo não encontrado");
     // Quem não tem notas joga com a média do grupo.
     const average = averageRatings(group.sportConfig, everyone);
     const active = new Set(everyone.map((p) => p.id));
     const names = playerNames([...everyone, ...present.filter((p) => !active.has(p.id))]);
-    return { ...game, players: present.map((p) => ({ ...p, ...names.get(p.id)!, ...(p.unknown && { ratings: average }) })) };
+    return {
+      ...game,
+      players: present.map((p) => ({ ...p, ...names.get(p.id)!, ...(p.unknown && { ratings: average }) })),
+      matches,
+    };
   }
 
   /** Impede marcar presença de jogador de outro grupo ou arquivado. */
@@ -88,6 +99,9 @@ export function gameRoutes({ db, atomic }: Deps) {
       .where(and(inArray(players.id, ids), eq(players.groupId, group.id), isNull(players.archivedAt)));
     if (found.length !== ids.length) throw fail(400, "Jogador inexistente neste grupo");
   }
+
+  /** O placar é dos times sorteados: sem eles, não quer dizer nada. */
+  const clearMatches = (gameId: string) => db.delete(gameMatches).where(eq(gameMatches.gameId, gameId));
 
   const attendance = (gameId: string, ids: string[]) =>
     ids.length ? [db.insert(gamePlayers).values(ids.map((playerId) => ({ gameId, playerId })))] : [];
@@ -170,6 +184,7 @@ export function gameRoutes({ db, atomic }: Deps) {
           .update(games)
           .set({ ...values, formation, updatedAt: new Date(), ...(outdated ? { drawResult: null } : {}) })
           .where(inGroup(group, current.id)),
+        ...(outdated ? [clearMatches(current.id)] : []),
         ...(playersChanged
           ? [db.delete(gamePlayers).where(eq(gamePlayers.gameId, current.id)), ...attendance(current.id, playerIds)]
           : []),
@@ -187,6 +202,7 @@ export function gameRoutes({ db, atomic }: Deps) {
     .post("/:gameId/draw", async (c) => {
       const { group } = c.var;
       const game = await loadGame(group, uuidParam(c, "gameId"));
+      if (game.matches.length && c.req.query("discardMatches") !== "true") throw fail(409, "Isso apaga as partidas deste jogo");
       const needed = game.teamCount * MIN_PER_TEAM;
       const onField = game.rotatingMode === "field" ? countFixed(group.sportConfig, game.players) : 0;
       if (game.rotatingMode === "field" && !onField) throw fail(422, "Ninguém presente para ficar fixo no campo");
@@ -199,8 +215,8 @@ export function gameRoutes({ db, atomic }: Deps) {
         rotatingMode: game.rotatingMode,
         players: game.players,
       });
-      await db.update(games).set({ drawResult }).where(inGroup(group, game.id));
-      return c.json({ ...game, drawResult });
+      await atomic([db.update(games).set({ drawResult }).where(inGroup(group, game.id)), clearMatches(game.id)]);
+      return c.json({ ...game, drawResult, matches: [] });
     })
     .put("/:gameId/result", async (c) => {
       const { group } = c.var;

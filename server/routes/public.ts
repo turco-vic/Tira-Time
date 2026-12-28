@@ -5,6 +5,7 @@ import { playerNames } from "../../src/domain/playerNames.js";
 import type { Deps } from "../context.js";
 import { gamePlayers, games, groups, players, sports } from "../db/schema.js";
 import { fail } from "../http.js";
+import { loadMatches } from "./matches.js";
 
 /** Sem login. A resposta é montada campo a campo: notas, overalls e pesos nunca saem daqui. */
 export function publicRoutes({ db }: Deps) {
@@ -17,6 +18,7 @@ export function publicRoutes({ db }: Deps) {
         location: games.location,
         fieldTypeId: games.fieldTypeId,
         formation: games.formation,
+        matchMinutes: games.matchMinutes,
         result: games.drawResult,
         groupName: groups.name,
         config: sports.config,
@@ -30,10 +32,13 @@ export function publicRoutes({ db }: Deps) {
 
     // O grupo inteiro, para saber que nomes se repetem.
     const present = db.select({ id: gamePlayers.playerId }).from(gamePlayers).where(eq(gamePlayers.gameId, game.id));
-    const rows = await db
-      .select({ id: players.id, name: players.name, nickname: players.nickname })
-      .from(players)
-      .where(and(eq(players.groupId, game.groupId), or(isNull(players.archivedAt), inArray(players.id, present))));
+    const [rows, matches] = await Promise.all([
+      db
+        .select({ id: players.id, name: players.name, nickname: players.nickname })
+        .from(players)
+        .where(and(eq(players.groupId, game.groupId), or(isNull(players.archivedAt), inArray(players.id, present)))),
+      loadMatches(db, game.id),
+    ]);
     const { formation } = game;
     const names = playerNames(rows);
     const shown = (id: string) => names.get(id)?.displayName ?? "";
@@ -59,6 +64,8 @@ export function publicRoutes({ db }: Deps) {
         ? { title: groupTitle(game.config), players: game.result.fixed.map(shown) }
         : null,
       reserves: game.result.reserves.map(shown),
+      matchMinutes: game.matchMinutes,
+      matches: matches.map(({ teamA, teamB, scoreA, scoreB, finished }) => ({ teamA, teamB, scoreA, scoreB, finished })),
     });
   });
 }

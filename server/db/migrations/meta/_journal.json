@@ -57,6 +57,13 @@
       "when": 1798470366768,
       "tag": "0007_player_nickname",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798470600374,
+      "tag": "0008_matches",
+      "breakpoints": true
     }
   ]
 }
