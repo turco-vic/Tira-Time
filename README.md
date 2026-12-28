@@ -12,10 +12,12 @@ O Tira Time usa as notas e as posições dos jogadores para montar times de for�
 
 ## Funcionalidades
 
-- Notas de 1 a 5 por atributo, como velocidade, passe e defesa
+- Notas de 1 a 5 por atributo, em blocos: gerais, de linha e de goleiro. O cadastro mostra só os blocos que as posições do jogador usam
+- Jogador ainda desconhecido entra sem notas e conta com a média do grupo
 - Posição principal e posições secundárias para cada jogador
 - Sorteio equilibrado por posição, com opção de sorteio aleatório
-- Regra de goleiro: joga no gol quem tem a posição como principal, depois como secundária; sem ninguém, o time faz rodízio
+- Três modos de goleiro: um por time, fixos no campo para todos os times ou rodízio
+- Opções de montagem calculadas pelos presentes, como "3 times de 6 · 2 goleiros fixos no campo"
 - Campo, society e quadra, com número variável de jogadores por time
 - Troca de jogadores por toque depois do sorteio
 - Três visualizações dos times: campo, lista e empilhados
@@ -34,20 +36,22 @@ Exemplo de zagueiro:
 | Atributo | Nota | Peso |
 |---|---|---|
 | Defesa | 4 | 45% |
-| Força | 5 | 35% |
+| Força | 5 | 25% |
 | Velocidade | 3 | 10% |
+| Resistência | 3 | 10% |
 | Passe | 3 | 10% |
 
-A média ponderada é 4,15, e o overall é 82.
+A média ponderada é 3,95, e o overall é 78.
 
 **Otimização por trocas.** O sorteio define os goleiros, distribui os demais ao acaso e testa milhares de trocas. Cada divisão recebe um custo, que sobe quando:
 
 - a força média dos times fica diferente;
-- alguém joga fora das suas posições.
+- alguém joga fora das suas posições;
+- jogadores sem notas ficam juntos no mesmo time.
 
 Trocas que baixam o custo são aceitas. Algumas que pioram também são, no começo, para a busca não parar na primeira solução razoável (têmpera simulada). O processo se repete 40 vezes, e o app escolhe ao acaso entre os melhores resultados, para os times não saírem sempre iguais.
 
-Quem está no gol por rodízio não conta na força do time. Se um time tem um jogador a mais, o sorteio busca para ele uma média um pouco menor.
+No modo "goleiro do time", joga no gol quem tem a posição como principal, depois como secundária; o time que fica sem ninguém faz rodízio. Quem está no gol por rodízio não conta na força do time. Se um time tem um jogador a mais, o sorteio busca para ele uma média um pouco menor.
 
 O código está em [src/domain/draw/draw.ts](src/domain/draw/draw.ts).
 
@@ -63,8 +67,12 @@ export const football = {
   name: "Futebol",
   config: {
     ratingScale: { min: 1, max: 5, initial: 3, labels: ["Ruim", /* ... */ "Muito bom"] },
+    attributeBlocks: [
+      { id: "linha", name: "Linha" },
+      // ...
+    ],
     attributes: [
-      { id: "def", name: "Defesa", abbr: "DEF" },
+      { id: "def", name: "Defesa", abbr: "DEF", blockId: "linha" },
       // ...
     ],
     positions: [
@@ -73,7 +81,7 @@ export const football = {
         name: "Zagueiro",
         abbr: "ZAG",
         areaId: "defesa",
-        weights: { def: 45, for: 35, vel: 10, pas: 10 },
+        weights: { def: 45, for: 25, vel: 10, res: 10, pas: 10 },
       },
       // ...
     ],
@@ -156,7 +164,7 @@ tests/            testes do domínio e da API
 
 ## Roadmap
 
-- **v1.1:** placar e gols
+- **v1.1:** placar, gols e chave de jogos com 3 ou mais times (quem perde sai, ordem dos confrontos)
 - **v2:** convite e conta para os jogadores
 - **v3:** vôlei e editor de esportes
 
