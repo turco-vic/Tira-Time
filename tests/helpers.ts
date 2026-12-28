@@ -15,7 +15,7 @@ export function seeded(seed: number) {
   };
 }
 
-export function player(id: string, primary: string, secondary: string[] = [], rating = 5, sport: SportConfig = config): RatedPlayer {
+export function player(id: string, primary: string, secondary: string[] = [], rating = 3, sport: SportConfig = config): RatedPlayer {
   return {
     id,
     name: id,
@@ -32,11 +32,11 @@ export function crowd(count: number, keepers: number, rng: () => number): RatedP
   return Array.from({ length: count }, (_, i) => {
     const primary = i < keepers ? "gol" : pick();
     const second = pick();
-    const level = 3 + rng() * 5;
+    const level = 2 + rng() * 2;
     return {
       ...player(`p${i}`, primary, second === primary ? [] : [second]),
       ratings: Object.fromEntries(
-        config.attributes.map((a) => [a.id, Math.min(10, Math.max(1, Math.round(level + (rng() - 0.5) * 4)))]),
+        config.attributes.map((a) => [a.id, Math.min(5, Math.max(1, Math.round(level + (rng() - 0.5) * 2.5)))]),
       ),
     };
   });

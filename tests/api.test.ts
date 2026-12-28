@@ -10,8 +10,8 @@ type Call = Awaited<ReturnType<typeof api.login>>;
 let ana: Call;
 let bia: Call;
 
-const ratings = (value = 5) => Object.fromEntries(config.attributes.map((a) => [a.id, value]));
-const playerBody = (name: string, primaryPositionId = "zag", value = 5) => ({
+const ratings = (value = 3) => Object.fromEntries(config.attributes.map((a) => [a.id, value]));
+const playerBody = (name: string, primaryPositionId = "zag", value = 3) => ({
   name, primaryPositionId, secondaryPositionIds: ["lat"], ratings: ratings(value),
 });
 const gameBody = (playerIds: string[]) => ({
@@ -24,7 +24,7 @@ async function newGroup(call: Call, count = 11) {
   const positions = ["gol", "gol", "vol", "vol", "lat", "lat", "lat", "lat", "ca", "ca", "zag"];
   const ids: string[] = [];
   for (let i = 0; i < count; i++) {
-    const created = await call("POST", `${path}/players`, playerBody(`Jogador ${i}`, positions[i], 3 + (i % 6)));
+    const created = await call("POST", `${path}/players`, playerBody(`Jogador ${i}`, positions[i], 1 + (i % 5)));
     assert.equal(created.status, 201, created.text);
     ids.push(created.body.id);
   }
@@ -84,8 +84,8 @@ test("jogador: valida, edita e arquiva", async () => {
   const url = `${path}/players`;
   const good = playerBody("Zé");
   const bad: unknown[] = [
-    { ...good, name: "  " }, { ...good, ratings: ratings(11) }, { ...good, ratings: ratings(5.5) }, { ...good, ratings: { vel: 5 } },
-    { ...good, ratings: { ...ratings(), outro: 5 } }, { ...good, primaryPositionId: "libero" }, { ...good, groupId: "x" }, undefined,
+    { ...good, name: "  " }, { ...good, ratings: ratings(6) }, { ...good, ratings: ratings(3.5) }, { ...good, ratings: { vel: 3 } },
+    { ...good, ratings: { ...ratings(), outro: 3 } }, { ...good, primaryPositionId: "libero" }, { ...good, groupId: "x" }, undefined,
   ];
   for (const body of bad) assert.equal((await ana("POST", url, body)).status, 400, JSON.stringify(body));
 

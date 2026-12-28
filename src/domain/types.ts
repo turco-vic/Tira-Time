@@ -43,7 +43,11 @@ export type Slot = {
 
 export type Formation = { id: string; name: string; fieldTypeId: string; playerCount: number; slots: Slot[] };
 
+/** Escala das notas. Cada nota inteira de min a max tem um rótulo, em ordem. */
+export type RatingScale = { min: number; max: number; initial: number; labels: string[] };
+
 export type SportConfig = {
+  ratingScale: RatingScale;
   attributes: Attribute[];
   areas: Area[];
   positions: Position[];
@@ -53,7 +57,7 @@ export type SportConfig = {
   rotatingPositionId?: string;
 };
 
-/** attributeId -> nota de 1 a 10 */
+/** attributeId -> nota, dentro da escala do esporte */
 export type Ratings = Record<string, number>;
 
 export type DrawTeam = {

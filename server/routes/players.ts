@@ -19,7 +19,7 @@ export const playerColumns = {
 /** O formato do perfil depende dos atributos e posições do esporte do grupo. */
 function playerBody(config: SportConfig) {
   const position = z.enum(config.positions.map((p) => p.id));
-  const rating = z.int().min(1).max(10);
+  const rating = z.int().min(config.ratingScale.min).max(config.ratingScale.max);
   return z.strictObject({
     name: nameField,
     ratings: z.strictObject(Object.fromEntries(config.attributes.map((a) => [a.id, rating]))),

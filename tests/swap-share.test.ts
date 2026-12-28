@@ -9,9 +9,9 @@ import { byId, config, formation, player } from "./helpers.js";
 
 const f = formation("quadra-5-1-2-1");
 const players = [
-  player("g1", "gol", [], 8), player("a1", "vol", [], 6), player("a2", "lat", [], 6), player("a3", "lat", [], 6), player("a4", "ca", [], 6),
-  player("b0", "ca", [], 3), player("b1", "vol", [], 6), player("b2", "lat", [], 6), player("b3", "lat", [], 6), player("b4", "ca", [], 6),
-  player("r1", "ca", [], 9),
+  player("g1", "gol", [], 4), player("a1", "vol", [], 3), player("a2", "lat", [], 3), player("a3", "lat", [], 3), player("a4", "ca", [], 3),
+  player("b0", "ca", [], 2), player("b1", "vol", [], 3), player("b2", "lat", [], 3), player("b3", "lat", [], 3), player("b4", "ca", [], 3),
+  player("r1", "ca", [], 5),
 ];
 const result: DrawResult = {
   teams: [
@@ -49,7 +49,7 @@ test("levar o goleiro para o outro time muda quem está em rodízio", () => {
 
 test("quem está no rodízio não conta na força nem aparece como improvisado", () => {
   const view = viewTeam(config, f, result.teams[1]!, context.players);
-  assert.equal(view.overall, 59);
+  assert.equal(view.overall, 60);
   assert.equal(view.slots[0]!.outOfPosition, false);
 });
 

@@ -1,16 +1,19 @@
 import type { DrawTeam, Formation, RatedPlayer, Ratings, Slot, SportConfig } from "./types.js";
 
-const NEUTRAL_RATING = 5; // atributo criado depois do cadastro do jogador
+/** Overall de quem tem a nota mínima, ou a máxima, em tudo. */
+const LOWEST = 20;
+const HIGHEST = 99;
 
-/** Overall sem arredondar: média ponderada das notas x 9,9. */
+/** Overall sem arredondar: média ponderada das notas, levada da escala do esporte para 20 a 99. */
 export function exactOverall(config: SportConfig, positionId: string, ratings: Ratings): number {
   const position = config.positions.find((p) => p.id === positionId);
   if (!position) throw new Error(`Posição inexistente: ${positionId}`);
-  let total = 0;
+  const { min, max, initial } = config.ratingScale;
+  let total = 0; // sem nota: atributo criado depois do cadastro do jogador
   for (const [attributeId, weight] of Object.entries(position.weights)) {
-    total += (ratings[attributeId] ?? NEUTRAL_RATING) * weight;
+    total += (ratings[attributeId] ?? initial) * weight;
   }
-  return (total / 100) * 9.9;
+  return LOWEST + ((total / 100 - min) / (max - min)) * (HIGHEST - LOWEST);
 }
 
 /** Overall como aparece na tela. */

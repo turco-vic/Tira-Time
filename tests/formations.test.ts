@@ -50,6 +50,7 @@ test("adiciona e remove de forma equilibrada entre as áreas", () => {
 
 test("funciona sem posição de rodízio e até sem nenhuma formação cadastrada", () => {
   const volley: SportConfig = {
+    ratingScale: { min: 1, max: 3, initial: 2, labels: ["1", "2", "3"] },
     attributes: [{ id: "a", name: "A", abbr: "A" }],
     areas: [{ id: "fundo", name: "Fundo" }, { id: "rede", name: "Rede" }],
     positions: [

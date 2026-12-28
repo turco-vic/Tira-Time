@@ -94,6 +94,7 @@ export const football: { id: string; name: string; config: SportConfig } = {
   id: "futebol",
   name: "Futebol",
   config: {
+    ratingScale: { min: 1, max: 5, initial: 3, labels: ["Ruim", "Fraco", "Mediano", "Bom", "Muito bom"] },
     attributes: [
       { id: "vel", name: "Velocidade", abbr: "VEL" },
       { id: "for", name: "Força", abbr: "FOR" },

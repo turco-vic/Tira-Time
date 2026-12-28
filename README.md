@@ -12,7 +12,7 @@ O Tira Time usa as notas e as posições dos jogadores para montar times de for�
 
 ## Funcionalidades
 
-- Notas de 1 a 10 por atributo, como velocidade, passe e defesa
+- Notas de 1 a 5 por atributo, como velocidade, passe e defesa
 - Posição principal e posições secundárias para cada jogador
 - Sorteio equilibrado por posição, com opção de sorteio aleatório
 - Regra de goleiro: joga no gol quem tem a posição como principal, depois como secundária; sem ninguém, o time faz rodízio
@@ -21,23 +21,24 @@ O Tira Time usa as notas e as posições dos jogadores para montar times de for�
 - Três visualizações dos times: campo, lista e empilhados
 - Link público do jogo, sem notas nem overalls
 - Texto pronto para enviar no WhatsApp
+- Instalável no celular como app (PWA)
 
 Só quem organiza precisa de conta.
 
 ## Como o sorteio funciona
 
-**Overall por posição.** Cada posição dá um peso a cada atributo. O overall é a média ponderada das notas, multiplicada por 9,9 para chegar a no máximo 99. O mesmo jogador tem overalls diferentes em posições diferentes.
+**Overall por posição.** Cada posição dá um peso a cada atributo. O overall é a média ponderada das notas, convertida para uma escala em que nota 1 em tudo vale 20 e nota 5 em tudo vale 99. O mesmo jogador tem overalls diferentes em posições diferentes.
 
 Exemplo de zagueiro:
 
 | Atributo | Nota | Peso |
 |---|---|---|
-| Defesa | 8 | 45% |
-| Força | 9 | 35% |
-| Velocidade | 5 | 10% |
-| Passe | 6 | 10% |
+| Defesa | 4 | 45% |
+| Força | 5 | 35% |
+| Velocidade | 3 | 10% |
+| Passe | 3 | 10% |
 
-A média ponderada é 7,85, e o overall é 78.
+A média ponderada é 4,15, e o overall é 82.
 
 **Otimização por trocas.** O sorteio define os goleiros, distribui os demais ao acaso e testa milhares de trocas. Cada divisão recebe um custo, que sobe quando:
 
@@ -52,7 +53,7 @@ O código está em [src/domain/draw/draw.ts](src/domain/draw/draw.ts).
 
 ## Arquitetura multiesporte
 
-Cada esporte é um conjunto de dados: atributos, posições, pesos, tipos de campo e formações. O sorteio e as telas leem essa configuração e não conhecem nenhum esporte específico.
+Cada esporte é um conjunto de dados: escala de notas, atributos, posições, pesos, tipos de campo e formações. O sorteio e as telas leem essa configuração e não conhecem nenhum esporte específico.
 
 Trecho resumido de [server/db/seed/football.ts](server/db/seed/football.ts):
 
@@ -61,6 +62,7 @@ export const football = {
   id: "futebol",
   name: "Futebol",
   config: {
+    ratingScale: { min: 1, max: 5, initial: 3, labels: ["Ruim", /* ... */ "Muito bom"] },
     attributes: [
       { id: "def", name: "Defesa", abbr: "DEF" },
       // ...

@@ -15,8 +15,8 @@ const means = (result: DrawResult, f: Formation, players: RatedPlayer[], sport =
 const gap = (values: number[]) => Math.max(...values) - Math.min(...values);
 const size = (team: DrawResult["teams"][number]) => Object.values(team.lineup).filter(Boolean).length;
 
-test("overall: nota 1 vira 10, 5 vira 50 e 10 vira 99", () => {
-  assert.deepEqual([1, 5, 10].map((r) => overall(config, "mc", player("x", "mc", [], r).ratings)), [10, 50, 99]);
+test("overall: nota 1 vira 20, 3 vira 60 e 5 vira 99", () => {
+  assert.deepEqual([1, 3, 5].map((r) => overall(config, "mc", player("x", "mc", [], r).ratings)), [20, 60, 99]);
 });
 
 test("ninguém some nem se repete, em qualquer combinação", () => {
@@ -57,7 +57,7 @@ test("equilibrado fica muito mais parelho que o aleatório", () => {
 
 test("equilibrado respeita as posições quando elas fecham", () => {
   const f = formation("society-7-2-3-1");
-  const players = f.slots.flatMap((s) => [0, 1].map((n) => player(`${s.id}${n}`, s.positionId, [], 4 + n)));
+  const players = f.slots.flatMap((s) => [0, 1].map((n) => player(`${s.id}${n}`, s.positionId, [], 3 + n)));
   const result = draw({ config, formation: f, teamCount: 2, mode: "balanced", players, rng: seeded(3) });
   const views = result.teams.map((t) => viewTeam(config, f, t, byId(players)));
   assert.ok(views.every((v) => v.slots.every((s) => !s.outOfPosition)));
@@ -94,7 +94,7 @@ for (const mode of ["balanced", "random"] as const) {
     for (let seed = 0; seed < 15; seed++) {
       const line = Array.from({ length: 10 }, (_, i) => player(`l${i}`, "zag", ["lat", "ca"]));
       const main = [player("g1", "gol"), player("g2", "gol")];
-      const second = [player("s1", "ca", ["gol"], 9), player("s2", "zag", ["gol"], 9)];
+      const second = [player("s1", "ca", ["gol"], 5), player("s2", "zag", ["gol"], 5)];
 
       const two = goalies([...second, ...line.slice(2), ...main], seed);
       assert.deepEqual(two.map((g) => g.id).sort(), ["g1", "g2"]);
@@ -116,7 +116,7 @@ for (const mode of ["balanced", "random"] as const) {
 test("craque não começa no gol do rodízio", () => {
   const f = formation("society-6-2-2-1");
   for (let seed = 0; seed < 20; seed++) {
-    const line = ["zag", "zag", "lat", "lat", "ca", "mc"].flatMap((p, i) => [0, 1].map((n) => player(`${i}${n}`, p, ["zag", "lat", "ca"], i === 4 ? 10 : 5)));
+    const line = ["zag", "zag", "lat", "lat", "ca", "mc"].flatMap((p, i) => [0, 1].map((n) => player(`${i}${n}`, p, ["zag", "lat", "ca"], i === 4 ? 5 : 3)));
     const result = draw({ config, formation: f, teamCount: 2, mode: "balanced", players: line, rng: seeded(seed) });
     assert.ok(result.teams.every((t) => !["40", "41"].includes(t.lineup.gol!)));
   }
@@ -149,6 +149,7 @@ test("11 contra 11 com 4 times termina rápido", () => {
 
 test("outro esporte, sem posição de rodízio, funciona sem mudar código", () => {
   const volley: SportConfig = {
+    ratingScale: { min: 0, max: 10, initial: 5, labels: Array.from({ length: 11 }, (_, i) => String(i)) },
     attributes: [{ id: "saque", name: "Saque", abbr: "SAQ" }, { id: "bloq", name: "Bloqueio", abbr: "BLO" }],
     areas: [{ id: "rede", name: "Rede" }, { id: "fundo", name: "Fundo" }],
     positions: [
@@ -160,6 +161,7 @@ test("outro esporte, sem posição de rodízio, funciona sem mudar código", () 
       { id: "a", positionId: "lev", x: 50, y: 80 }, { id: "b", positionId: "cen", x: 30, y: 20 }, { id: "c", positionId: "cen", x: 70, y: 20 },
     ] }],
   };
+  assert.deepEqual([0, 10].map((r) => overall(volley, "cen", player("x", "cen", [], r, volley).ratings)), [20, 99]);
   const players = Array.from({ length: 7 }, (_, i) => player(`v${i}`, i % 3 ? "cen" : "lev", [], 3 + i, volley));
   const result = draw({ config: volley, formation: volley.formations[0]!, teamCount: 2, mode: "balanced", players, rng: seeded(1) });
   assert.equal(result.reserves.length, 1);

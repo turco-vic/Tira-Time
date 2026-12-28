@@ -14,6 +14,12 @@ export function validateSport(config: SportConfig): string[] {
   const fields = ids(config.fieldTypes, "campos");
   ids(config.formations, "formações");
 
+  const { min, max, initial, labels } = config.ratingScale;
+  if (![min, max, initial].every(Number.isInteger) || min >= max || initial < min || initial > max) {
+    problems.push("escala de notas inválida");
+  }
+  if (labels.length !== max - min + 1) problems.push("escala de notas: falta ou sobra rótulo");
+
   for (const p of config.positions) {
     if (!areas.has(p.areaId)) problems.push(`${p.id}: área inexistente`);
     for (const a of Object.keys(p.weights)) {

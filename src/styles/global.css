@@ -11,6 +11,13 @@
   --nav-active: #38423a;
   --nav-text: #b4bcb5;
 
+  --rating-empty: #868d87;
+  --rating-1: #b3423a;
+  --rating-2: #bf6526;
+  --rating-3: #9c7c14;
+  --rating-4: #6b8f3c;
+  --rating-5: #2c7a3d;
+
   --display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --body: "Inter Variable", system-ui, sans-serif;
 
@@ -33,6 +40,12 @@
     --turf: #255a33;
     --nav: #262d28;
     --nav-active: #434e46;
+    --rating-empty: #667068;
+    --rating-1: #cf6359;
+    --rating-2: #d6854a;
+    --rating-3: #d1b04a;
+    --rating-4: #9dbd64;
+    --rating-5: #4c9c5e;
   }
 }
 
@@ -80,10 +93,6 @@ button {
   padding: 0;
   cursor: pointer;
   touch-action: manipulation;
-}
-
-input[type="range"] {
-  accent-color: var(--text);
 }
 
 a {

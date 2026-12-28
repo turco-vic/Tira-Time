@@ -15,6 +15,13 @@ test("há formação cadastrada para cada número de cada campo", () => {
   }
 });
 
+test("validação acusa escala de notas errada", () => {
+  const broken = structuredClone(football.config);
+  broken.ratingScale.initial = 9;
+  broken.ratingScale.labels.pop();
+  assert.equal(validateSport(broken).length, 2);
+});
+
 test("validação acusa pesos que não somam 100", () => {
   const broken = structuredClone(football.config);
   broken.positions[0]!.weights = { ref: 50 };

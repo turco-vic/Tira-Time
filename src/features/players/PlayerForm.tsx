@@ -7,10 +7,9 @@ import { useData } from "../../data/useData";
 import { overall } from "../../domain/overall";
 import type { RatedPlayer } from "../../domain/types";
 import { ActionBar, Button, Chips, Confirm, Labeled, Section } from "../../ui/controls";
+import { RatingBar } from "../../ui/RatingBar";
 import { Screen, Status } from "../../ui/Screen";
 import styles from "./PlayerForm.module.css";
-
-const START_RATING = 5;
 
 export const NewPlayer = () => <PlayerForm />;
 
@@ -25,13 +24,13 @@ export function EditPlayer() {
 
 function PlayerForm({ player }: { player?: RatedPlayer }) {
   const { group, sport } = useGroup();
-  const { attributes, positions } = sport.config;
+  const { attributes, positions, ratingScale } = sport.config;
   const navigate = useNavigate();
   const [name, setName] = useState(player?.name ?? "");
   const [primary, setPrimary] = useState(player?.primaryPositionId ?? null);
   const [secondary, setSecondary] = useState(player?.secondaryPositionIds ?? []);
   const [ratings, setRatings] = useState(() =>
-    Object.fromEntries(attributes.map((a) => [a.id, player?.ratings[a.id] ?? START_RATING])),
+    Object.fromEntries(attributes.map((a) => [a.id, player?.ratings[a.id] ?? ratingScale.initial])),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,18 +87,13 @@ function PlayerForm({ player }: { player?: RatedPlayer }) {
 
       <Section title="Notas">
         {attributes.map((a) => (
-          <label key={a.id} className={styles.rating}>
-            <span>{a.name}</span>
-            <input
-              type="range"
-              min={1}
-              max={10}
-              step={1}
-              value={ratings[a.id]}
-              onChange={(e) => setRatings((r) => ({ ...r, [a.id]: Number(e.target.value) }))}
-            />
-            <b>{ratings[a.id]}</b>
-          </label>
+          <RatingBar
+            key={a.id}
+            name={a.name}
+            scale={ratingScale}
+            value={ratings[a.id] ?? ratingScale.initial}
+            onChange={(value) => setRatings((r) => ({ ...r, [a.id]: value }))}
+          />
         ))}
       </Section>
 
