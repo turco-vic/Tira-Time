@@ -2,6 +2,24 @@
   color: var(--muted);
 }
 
+.repeated {
+  margin-bottom: 12px;
+  padding: 10px 12px 2px;
+  border-left: 3px solid var(--rating-3);
+  background: var(--control);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.repeated a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 16px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .row {
   display: flex;
   align-items: center;

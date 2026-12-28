@@ -3,6 +3,7 @@ import { useGroup } from "../../app/GroupLayout";
 import { players } from "../../data";
 import { useData } from "../../data/useData";
 import { overall, shownOverall } from "../../domain/overall";
+import { REPEATED_HINT, repeatedNames, repeatedTitle, shownName } from "../../domain/playerNames";
 import { ActionBar, Button } from "../../ui/controls";
 import { Screen, Status } from "../../ui/Screen";
 import styles from "./PlayersScreen.module.css";
@@ -17,6 +18,18 @@ export function PlayersScreen() {
   return (
     <Screen title="Jogadores">
       {data.length === 0 && <p className={styles.empty}>Cadastre quem costuma jogar.</p>}
+      {repeatedNames(data).map((same) => (
+        <div key={same[0]!.id} className={styles.repeated}>
+          <p>
+            {repeatedTitle(shownName(same[0]!))} {REPEATED_HINT}
+          </p>
+          {same.map((p) => (
+            <Link key={p.id} to={p.id}>
+              {p.name}
+            </Link>
+          ))}
+        </div>
+      ))}
       <ul>
         {data.map((p) => (
           <li key={p.id}>

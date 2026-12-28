@@ -5,6 +5,7 @@ import { players } from "../../data";
 import { NotFound, type PlayerInput } from "../../data/repositories";
 import { useData } from "../../data/useData";
 import { blocksFor, overall } from "../../domain/overall";
+import { REPEATED_HINT, repeatedTitle, sameShownName, shownName } from "../../domain/playerNames";
 import type { RatedPlayer } from "../../domain/types";
 import { ActionBar, Button, Chips, Confirm, Labeled, Section } from "../../ui/controls";
 import { RatingBar } from "../../ui/RatingBar";
@@ -49,6 +50,7 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [repeated, setRepeated] = useState<string | null>(null);
   const options = positions.map((p) => ({ id: p.id, label: p.abbr }));
 
   async function run(action: () => Promise<RatedPlayer | void>) {
@@ -61,14 +63,26 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
       setError((e as Error).message);
       setBusy(false);
       setRemoving(false);
+      setRepeated(null);
     }
+  }
+
+  const typed = { name: name.trim(), nickname: nickname.trim() || null };
+
+  async function check() {
+    setBusy(true);
+    // Sem a lista não dá para comparar, mas isso não impede de salvar.
+    const others = await players.list(group.id).catch(() => []);
+    const same = others.find((p) => p.id !== player?.id && sameShownName(p, typed));
+    if (!same) return save();
+    setBusy(false);
+    setRepeated(shownName(same));
   }
 
   function save() {
     if (!primary) return;
     const input: PlayerInput = {
-      name: name.trim(),
-      nickname: nickname.trim() || null,
+      ...typed,
       primaryPositionId: primary,
       secondaryPositionIds: secondary.filter((id) => id !== primary),
       ratings: unknown ? {} : ratings,
@@ -150,8 +164,18 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
         />
       )}
 
+      {repeated && (
+        <Confirm
+          title={repeatedTitle(repeated)}
+          detail={REPEATED_HINT}
+          action="Salvar mesmo assim"
+          onCancel={() => setRepeated(null)}
+          onConfirm={save}
+        />
+      )}
+
       <ActionBar error={error}>
-        <Button variant="primary" disabled={busy || !name.trim() || !primary} onClick={save}>
+        <Button variant="primary" disabled={busy || !name.trim() || !primary} onClick={check}>
           Salvar
         </Button>
       </ActionBar>
