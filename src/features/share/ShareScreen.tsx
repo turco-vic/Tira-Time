@@ -4,7 +4,6 @@ import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate, toInputs } from "../../domain/formatDate";
 import { groupTitle, viewTeam } from "../../domain/overall";
 import { shareText } from "../../domain/shareText";
-import { shortNamesOf, shownPlayers } from "../../domain/playerNames";
 import type { DrawResult } from "../../domain/types";
 import { ActionBar, Button, Segmented } from "../../ui/controls";
 import { copyText } from "../../ui/copyText";
@@ -37,7 +36,8 @@ function Share({ result }: { result: DrawResult }) {
   useEffect(() => {
     let active = true;
     let url: string | undefined;
-    const players = shownPlayers(game.players);
+    // Fora do app nem todos se conhecem pelo primeiro nome: vai o apelido ou o nome completo.
+    const players = new Map(game.players.map((p) => [p.id, { ...p, name: p.nickname ?? p.name }]));
     setImage(null);
     setError(null);
     renderTeamsImage({
@@ -49,7 +49,6 @@ function Share({ result }: { result: DrawResult }) {
       location: game.location,
       field: config.fieldTypes.find((f) => f.id === game.fieldTypeId)!,
       teams: result.teams.map((team) => viewTeam(config, game.formation, team, players)),
-      shortNames: shortNamesOf(game.players),
       fixed: { title: groupTitle(config), people: outsideTeams(config, players, result.fixed ?? [], config.rotatingPositionId) },
       reserves: outsideTeams(config, players, result.reserves),
       link,
