@@ -1,0 +1,78 @@
+// Tipos compartilhados entre front e API. Nada aqui conhece um esporte específico.
+
+export type Attribute = { id: string; name: string; abbr: string };
+export type Area = { id: string; name: string };
+
+export type Position = {
+  id: string;
+  name: string;
+  abbr: string;
+  areaId: string;
+  /** attributeId -> peso em %. A soma é 100. */
+  weights: Record<string, number>;
+};
+
+/** Desenho visto de cima, em unidades do próprio campo (width x height). */
+export type FieldShape =
+  | { kind: "line"; x1: number; y1: number; x2: number; y2: number }
+  | { kind: "rect"; x: number; y: number; width: number; height: number }
+  | { kind: "circle"; cx: number; cy: number; r: number; filled?: boolean }
+  | { kind: "path"; d: string };
+
+export type FieldType = {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  shapes: FieldShape[];
+  /** Jogadores por time, contando a posição de rodízio. */
+  minPlayers: number;
+  maxPlayers: number;
+  defaultPlayers: number;
+};
+
+export type Slot = {
+  id: string;
+  positionId: string;
+  /** Substitui a sigla da posição neste campo (ex.: a mesma posição com outro nome). */
+  label?: string;
+  /** Em % do campo. */
+  x: number;
+  y: number;
+};
+
+export type Formation = { id: string; name: string; fieldTypeId: string; playerCount: number; slots: Slot[] };
+
+export type SportConfig = {
+  attributes: Attribute[];
+  areas: Area[];
+  positions: Position[];
+  fieldTypes: FieldType[];
+  formations: Formation[];
+  /** Posição que entra em rodízio quando o time não tem um jogador fixo nela. */
+  rotatingPositionId?: string;
+};
+
+/** attributeId -> nota de 1 a 10 */
+export type Ratings = Record<string, number>;
+
+export type DrawTeam = {
+  name: string;
+  /** slotId -> playerId, ou null se a vaga ficou vazia */
+  lineup: Record<string, string | null>;
+  /** true: quem ocupa o slot de rodízio não conta na força do time */
+  rotating: boolean;
+};
+
+export type DrawResult = { teams: DrawTeam[]; reserves: string[] };
+
+export type DrawMode = "balanced" | "random";
+
+/** O que o sorteio precisa saber de um jogador. */
+export type RatedPlayer = {
+  id: string;
+  name: string;
+  ratings: Ratings;
+  primaryPositionId: string;
+  secondaryPositionIds: string[];
+};
