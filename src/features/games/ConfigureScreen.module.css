@@ -1,0 +1,9 @@
+.when {
+  display: flex;
+  gap: 12px;
+  margin: 20px 0 16px;
+}
+
+.remove {
+  margin-top: 28px;
+}

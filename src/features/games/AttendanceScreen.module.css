@@ -1,0 +1,81 @@
+.empty {
+  margin-top: 24px;
+}
+
+.empty a {
+  display: block;
+  padding: 12px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 4px;
+}
+
+.head p {
+  color: var(--muted);
+}
+
+.head b {
+  margin-right: 4px;
+  color: var(--text);
+  font: 600 34px/1 var(--display);
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.row input {
+  position: absolute;
+  opacity: 0;
+}
+
+.box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--muted);
+  border-radius: 4px;
+}
+
+.row input:checked + .box {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.row input:focus-visible + .box {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.position {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.overall {
+  width: 28px;
+  font: 600 20px/1 var(--display);
+  text-align: right;
+}
