@@ -69,7 +69,10 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
 
   const typed = { name: name.trim(), nickname: nickname.trim() || null };
 
+  const renamed = typed.name !== player?.name || typed.nickname !== player.nickname;
+
   async function check() {
+    if (!renamed) return save();
     setBusy(true);
     // Sem a lista não dá para comparar, mas isso não impede de salvar.
     const others = await players.list(group.id).catch(() => []);
