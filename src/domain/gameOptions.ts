@@ -1,4 +1,5 @@
 import { sizeLimits } from "./formations.js";
+import { plays } from "./overall.js";
 import type { FieldType, RatedPlayer, RotatingMode, SportConfig } from "./types.js";
 
 export const MIN_TEAMS = 2;
@@ -16,6 +17,20 @@ export type Setup = { teamCount: number; playersPerTeam: number; rotatingMode: R
 /** Quem tem a posição de rodízio (no futebol, o gol) como principal. */
 export const countFixed = (config: SportConfig, players: Pick<RatedPlayer, "primaryPositionId">[]) =>
   players.filter((p) => p.primaryPositionId === config.rotatingPositionId).length;
+
+export type Crowd = {
+  present: number;
+  /** Têm a posição de rodízio como principal. */
+  fixed: number;
+  /** Jogam nela, como principal ou secundária. */
+  able: number;
+};
+
+export const crowdOf = (config: SportConfig, players: Pick<RatedPlayer, "primaryPositionId" | "secondaryPositionIds">[]): Crowd => ({
+  present: players.length,
+  fixed: countFixed(config, players),
+  able: config.rotatingPositionId ? players.filter((p) => plays(p, config.rotatingPositionId!)).length : 0,
+});
 
 /** Quantos sobram dos times. Negativo: quantos faltam. */
 const leftOver = (setup: Setup, present: number, fixed: number) =>
@@ -75,13 +90,45 @@ export const describePresent = (config: SportConfig, present: number, fixed: num
   [plural(present, "presente"), ...(config.rotatingPositionId ? [plural(fixed, rotatingName(config).toLowerCase())] : [])].join(", ");
 
 /** Ex.: "3 times de 6 · 2 goleiros fixos no campo · 1 reserva". */
-export function describeSetup(config: SportConfig, setup: Setup, present: number, fixed: number): string {
+export function describeSetup(config: SportConfig, setup: Setup, { present, fixed, able }: Crowd): string {
   const name = rotatingName(config).toLowerCase();
+  const rotating = Math.max(0, setup.teamCount - able);
+  const covered = setup.teamCount - rotating;
   const left = leftOver(setup, present, fixed);
-  const mode = { team: `${name} do time`, field: `${plural(fixed, name)} ${fixed === 1 ? "fixo" : "fixos"} no campo`, rotation: "rodízio" };
+  const mode = {
+    // O sorteio dá um a cada time enquanto houver. Os outros times revezam.
+    team: !rotating ? `${name} do time` : covered ? `${name} em ${plural(covered, "time")}, rodízio em ${rotating}` : "rodízio",
+    field: `${plural(fixed, name)} ${fixed === 1 ? "fixo" : "fixos"} no campo`,
+    rotation: "rodízio",
+  };
   return [
     `${plural(setup.teamCount, "time")} de ${setup.playersPerTeam}`,
     ...(config.rotatingPositionId ? [mode[setup.rotatingMode]] : []),
     ...(left > 0 ? [plural(left, "reserva")] : left < 0 ? [`${left === -1 ? "falta" : "faltam"} ${-left}`] : []),
   ].join(" · ");
 }
+
+/** O que não fecha com os presentes. O sorteio funciona mesmo assim, mas não como o modo promete. */
+export function setupWarnings(config: SportConfig, setup: Setup, { present, fixed, able }: Crowd): string[] {
+  const name = rotatingName(config).toLowerCase();
+  const { teamCount, rotatingMode } = setup;
+  const warnings: string[] = [];
+  const missing = -leftOver(setup, present, fixed);
+  if (missing > 0) warnings.push(`${missing === 1 ? "Falta 1 jogador" : `Faltam ${missing} jogadores`} para completar os times.`);
+  if (config.rotatingPositionId && rotatingMode === "team" && able < teamCount) {
+    const rest = teamCount - able;
+    warnings.push(
+      able === 0
+        ? `Ninguém joga de ${name}: todos os times ficam em rodízio.`
+        : `Só ${able} ${able === 1 ? "joga" : "jogam"} de ${name}, para ${teamCount} times: ${rest} ${rest === 1 ? "fica" : "ficam"} em rodízio.`,
+    );
+  }
+  if (config.rotatingPositionId && rotatingMode === "field" && fixed < 2) {
+    warnings.push(fixed ? `Só 1 ${name} para ficar fixo no campo.` : `Nenhum ${name} para ficar fixo no campo.`);
+  }
+  return warnings;
+}
+
+/** Fecha com os presentes, sem deixar de fora gente que formaria outro time. */
+export const fitsCrowd = (config: SportConfig, field: FieldType, setup: Setup, crowd: Crowd) =>
+  !setupWarnings(config, setup, crowd).length && leftOver(setup, crowd.present, crowd.fixed) < sizeLimits(config, field, setup.rotatingMode).min;

@@ -49,9 +49,9 @@ export function AttendanceScreen() {
   };
 
   /** Só sai da tela com a presença salva. */
-  async function go(to: string) {
+  async function go(to: string, state?: object) {
     setBusy(true);
-    if (await autosave.flush()) navigate(to, { replace: true });
+    if (await autosave.flush()) navigate(to, { replace: true, state });
     else setBusy(false);
   }
 
@@ -112,7 +112,7 @@ export function AttendanceScreen() {
             Ver times
           </Button>
         ) : (
-          <Button variant="primary" disabled={busy || ids.size < NEEDED} onClick={() => go("../configurar")}>
+          <Button variant="primary" disabled={busy || ids.size < NEEDED} onClick={() => go("../configurar", { fromAttendance: true })}>
             {ids.size < NEEDED ? `Marque ${NEEDED} ou mais` : "Continuar"}
           </Button>
         )}

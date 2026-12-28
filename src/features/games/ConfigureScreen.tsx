@@ -1,11 +1,23 @@
-import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { games } from "../../data";
 import { formationsFor, sizeLimits } from "../../domain/formations";
-import { countFixed, describePresent, describeSetup, gameOptions, MAX_TEAMS, MIN_TEAMS, modeLabels, type Setup } from "../../domain/gameOptions";
+import {
+  crowdOf,
+  describePresent,
+  describeSetup,
+  fitsCrowd,
+  gameOptions,
+  MAX_TEAMS,
+  MIN_TEAMS,
+  modeLabels,
+  setupWarnings,
+  type Setup,
+} from "../../domain/gameOptions";
 import type { DrawMode } from "../../domain/types";
 import { ActionBar, Button, Chips, Confirm, Section, Segmented, Stepper } from "../../ui/controls";
+import { ChevronDownIcon } from "../../ui/icons";
 import { Screen } from "../../ui/Screen";
 import styles from "./ConfigureScreen.module.css";
 import { GameSteps, MIN_PER_TEAM, useGame } from "./GameLayout";
@@ -21,12 +33,15 @@ export function ConfigureGame() {
   const saved = { ...game, formationId: game.formation.id };
   const { fieldTypeId, teamCount, playersPerTeam, rotatingMode, formationId, drawMode } = { ...saved, ...autosave.draft };
   const setup: Setup = { teamCount, playersPerTeam, rotatingMode };
-  const present = game.players.length;
-  const fixed = countFixed(sport.config, game.players);
+  const crowd = crowdOf(sport.config, game.players);
+  const { present, fixed } = crowd;
   const field = fieldTypes.find((f) => f.id === fieldTypeId)!;
   const limits = sizeLimits(sport.config, field, rotatingMode);
   const choices = gameOptions(sport.config, field, present, fixed);
+  const warnings = setupWarnings(sport.config, setup, crowd);
   const isCurrent = (o: Setup) => o.teamCount === teamCount && o.playersPerTeam === playersPerTeam && o.rotatingMode === rotatingMode;
+  const custom = !choices.some(isCurrent);
+  const [customizing, setCustomizing] = useState(false);
   const formations = formationsFor(sport.config, fieldTypeId, playersPerTeam, rotatingMode);
   const formation = formations.find((f) => f.id === formationId) ?? formations[0]!;
   const apart = rotatingMode === "field" ? fixed : 0;
@@ -47,6 +62,14 @@ export function ConfigureGame() {
     const chosen = fits.find((f) => f.id === format.formationId) ?? fits[0]!;
     autosave.change({ ...format, formationId: chosen.id });
   }
+
+  // Chegou da presença com uma configuração que não serve para quem vem: começa pela melhor opção.
+  const arrived = !!(useLocation().state as { fromAttendance?: boolean } | null)?.fromAttendance;
+  useEffect(() => {
+    if (!arrived) return;
+    navigate(".", { replace: true, state: null });
+    if (!game.drawResult && choices[0] && !fitsCrowd(sport.config, field, setup, crowd)) change(choices[0]);
+  }, [arrived]);
 
   /** Só sai da tela com a configuração salva. */
   async function go(draw: boolean) {
@@ -77,21 +100,38 @@ export function ConfigureGame() {
         />
       </Section>
 
-      {choices.length > 0 && (
-        <Section title="Opções">
-          <ul className={styles.options}>
-            {choices.map((o) => (
-              <li key={`${o.teamCount}-${o.playersPerTeam}-${o.rotatingMode}`}>
-                <button type="button" aria-pressed={isCurrent(o)} onClick={() => !isCurrent(o) && change(o)}>
-                  {describeSetup(sport.config, o, present, fixed)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      <Section title="Opções">
+        <ul className={styles.options}>
+          {choices.map((o) => (
+            <li key={`${o.teamCount}-${o.playersPerTeam}-${o.rotatingMode}`}>
+              <button type="button" aria-pressed={isCurrent(o)} onClick={() => !isCurrent(o) && change(o)}>
+                {describeSetup(sport.config, o, crowd)}
+              </button>
+            </li>
+          ))}
+          {custom && (
+            <li>
+              <button type="button" aria-pressed="true" onClick={() => setCustomizing(true)}>
+                <small>Personalizado</small>
+                {describeSetup(sport.config, setup, crowd)}
+              </button>
+            </li>
+          )}
+        </ul>
+        <div role="status">
+          {warnings.map((w) => (
+            <p key={w} className={styles.warning}>
+              {w}
+            </p>
+          ))}
+        </div>
+      </Section>
 
-      <Section title="Times">
+      <details className={styles.customize} open={customizing} onToggle={(e) => setCustomizing(e.currentTarget.open)}>
+        <summary>
+          Personalizar
+          <ChevronDownIcon />
+        </summary>
         <Stepper label="Times" value={teamCount} min={MIN_TEAMS} max={MAX_TEAMS} onChange={(value) => change({ teamCount: value })} />
         <Stepper
           label="Jogadores por time"
@@ -100,21 +140,17 @@ export function ConfigureGame() {
           max={limits.max}
           onChange={(value) => change({ playersPerTeam: value })}
         />
-        <p className={styles.current} role="status">
-          {describeSetup(sport.config, setup, present, fixed)}
-        </p>
-      </Section>
-
-      {sport.config.rotatingPositionId && (
-        <Section title={sport.config.positions.find((p) => p.id === sport.config.rotatingPositionId)!.name}>
-          <Chips
-            label="Quem fica na posição"
-            options={modeLabels(sport.config)}
-            selected={[rotatingMode]}
-            onToggle={(mode) => mode !== rotatingMode && change({ rotatingMode: mode })}
-          />
-        </Section>
-      )}
+        {sport.config.rotatingPositionId && (
+          <div className={styles.mode}>
+            <Chips
+              label={`Modo de ${sport.config.positions.find((p) => p.id === sport.config.rotatingPositionId)!.name.toLowerCase()}`}
+              options={modeLabels(sport.config)}
+              selected={[rotatingMode]}
+              onToggle={(mode) => mode !== rotatingMode && change({ rotatingMode: mode })}
+            />
+          </div>
+        )}
+      </details>
 
       <Section title="Formação">
         <Chips
