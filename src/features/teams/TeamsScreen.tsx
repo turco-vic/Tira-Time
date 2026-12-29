@@ -11,9 +11,10 @@ import { BackLink } from "../../ui/Screen";
 import { useGame } from "../games/GameLayout";
 import { Matches } from "../matches/Matches";
 import { useMatches } from "../matches/useMatches";
+import { Shirts } from "./Shirts";
 import styles from "./TeamsScreen.module.css";
 import { outsideTeams, useTeams } from "./useTeams";
-import { FieldView, FixedRow, ListView, Shirts, StackedView } from "./views";
+import { FieldView, FixedRow, ListView, StackedView } from "./views";
 import { saveView, savedView, ViewSwitch, type View } from "./ViewSwitch";
 
 export function TeamsScreen() {
@@ -104,7 +105,7 @@ function Teams({ result }: { result: DrawResult }) {
       {view === "list" && <ListView {...shared} />}
       {view === "stacked" && <StackedView {...shared} />}
 
-      <Shirts teams={teams} onChange={state.setShirt} />
+      <Shirts teams={teams} onChange={state.setShirts} />
 
       <Matches
         teams={teams}

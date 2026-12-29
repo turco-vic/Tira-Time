@@ -57,9 +57,9 @@ export function useTeams({ groupId, config, game, result, setGame }: Input) {
       }
       setSelectedId(selectedId ? null : id);
     },
-    setShirt(index: number, shirt: string | null) {
+    setShirts(shirts: (string | null)[]) {
       setPrevious(null);
-      apply({ ...result, teams: result.teams.map((t, i) => (i === index ? { ...t, shirt } : t)) });
+      apply({ ...result, teams: result.teams.map((t, i) => ({ ...t, shirt: shirts[i] ?? null })) });
     },
     setReserveTeam(id: string, team: number | null) {
       setPrevious(null);

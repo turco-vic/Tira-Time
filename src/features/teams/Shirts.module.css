@@ -1,0 +1,104 @@
+.section {
+  margin-top: 16px;
+}
+
+.section h2 {
+  font-size: 18px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.row > span {
+  flex: 1;
+}
+
+/* 16px evita o zoom automático do iPhone ao tocar. */
+.row select {
+  flex: none;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 400 16px var(--body);
+}
+
+.row option {
+  background: var(--bg);
+}
+
+.action,
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.buttons {
+  margin-top: 20px;
+}
+
+.colors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.colors button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.colors button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.result {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.result li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.result b {
+  font: 600 26px/1 var(--display);
+}
+
+.done {
+  animation: land 260ms ease-out;
+}
+
+@keyframes land {
+  40% {
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .done {
+    animation: none;
+  }
+}

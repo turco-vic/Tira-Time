@@ -1,5 +1,5 @@
 import { shownOverall, type TeamView } from "../../domain/overall";
-import { shirtColor, SHIRTS } from "../../domain/shirts";
+import { shirtColor } from "../../domain/shirts";
 import type { FieldType } from "../../domain/types";
 import { LineupPitch, playerLabel, type LineupTeam, type Selection } from "./Lineup";
 import { EmptyRow, PlayerRow } from "./PlayerRow";
@@ -177,31 +177,6 @@ export function FieldView({ teams, pair, reserves, onReserveTeam, field, note, .
       )}
       <ReserveList teams={teams} reserves={reserves} onReserveTeam={onReserveTeam} {...selection} />
     </>
-  );
-}
-
-/** A cor que cada time vai usar. */
-export function Shirts({ teams, onChange }: { teams: TeamView[]; onChange: (team: number, shirt: string | null) => void }) {
-  return (
-    <section className={styles.section}>
-      <h2>Camisetas</h2>
-      <ul>
-        {teams.map((team, i) => (
-          <li key={team.name} className={styles.shirtRow}>
-            <span>{team.name}</span>
-            {team.shirt && <ShirtDot shirt={team.shirt} />}
-            <select className={styles.choice} aria-label={`Camiseta do ${team.name}`} value={team.shirt ?? ""} onChange={(e) => onChange(i, e.target.value || null)}>
-              <option value="">Sem cor</option>
-              {SHIRTS.map(({ id }) => (
-                <option key={id} value={id}>
-                  {id[0]!.toUpperCase() + id.slice(1)}
-                </option>
-              ))}
-            </select>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

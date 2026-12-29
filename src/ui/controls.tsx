@@ -82,7 +82,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-export function Confirm(props: { title: string; detail?: string; action: string; onConfirm: () => void; onCancel: () => void }) {
+export function Dialog({ label, onCancel, children }: { label: string; onCancel: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -93,12 +93,20 @@ export function Confirm(props: { title: string; detail?: string; action: string;
     <dialog
       ref={ref}
       className={styles.dialog}
-      aria-label={props.title}
+      aria-label={label}
       onCancel={(e) => {
         e.preventDefault();
-        props.onCancel();
+        onCancel();
       }}
     >
+      {children}
+    </dialog>
+  );
+}
+
+export function Confirm(props: { title: string; detail?: string; action: string; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Dialog label={props.title} onCancel={props.onCancel}>
       <h2>{props.title}</h2>
       {props.detail && <p>{props.detail}</p>}
       <div className={styles.row}>
@@ -107,6 +115,6 @@ export function Confirm(props: { title: string; detail?: string; action: string;
           {props.action}
         </Button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
