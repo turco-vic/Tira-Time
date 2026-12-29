@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { shuffled } from "../../domain/draw/draw";
 import type { TeamView } from "../../domain/overall";
-import { bibOf, SHIRTS } from "../../domain/shirts";
+import { bibOf, NO_SHIRT, SHIRTS } from "../../domain/shirts";
 import { Button, Dialog } from "../../ui/controls";
 import styles from "./Shirts.module.css";
 import { ShirtDot } from "./views";
@@ -27,7 +27,7 @@ export function Shirts({ teams, onChange }: Props) {
               value={team.shirt ?? ""}
               onChange={(e) => onChange(shirts.map((s, k) => (k === i ? e.target.value || null : s)))}
             >
-              <option value="">Sem cor</option>
+              <option value="">A definir</option>
               {SHIRTS.map(({ id }) => (
                 <option key={id} value={id}>
                   {capital(id)}
@@ -100,7 +100,7 @@ function Raffle({ teams, onChange, onClose }: Props & { onClose: () => void }) {
             const { id, color, ink } = bibOf(colorOf(spin, i), false);
             const done = i < spin.stopped;
             return (
-              <li key={team.name} className={done ? styles.done : undefined} style={{ background: color, color: ink }}>
+              <li key={team.name} className={done ? styles.done : undefined} style={id === NO_SHIRT ? undefined : { background: color, color: ink }}>
                 <span>{team.name}</span>
                 <b aria-hidden={!done}>{capital(id)}</b>
               </li>
@@ -109,7 +109,7 @@ function Raffle({ teams, onChange, onClose }: Props & { onClose: () => void }) {
         </ul>
       ) : (
         <>
-          <p>{missing > 0 ? `Escolha ${picked.length ? "mais " : ""}${missing} ${missing === 1 ? "cor" : "cores"}.` : "Tudo pronto. Se escolher cores a mais, alguma fica de fora."}</p>
+          <p>{missing > 0 ? `Escolha ${picked.length ? "mais " : ""}${missing} ${missing === 1 ? "opção" : "opções"}.` : "Tudo pronto. Se escolher opções a mais, alguma fica de fora."}</p>
           <div className={styles.colors} role="group" aria-label="Cores do sorteio">
             {SHIRTS.map(({ id }) => (
               <button

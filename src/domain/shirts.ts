@@ -4,7 +4,10 @@ type Shirt = { id: string; color: string; ink: string; ring?: string };
 const BLACK = "#171917";
 const WHITE = "#ffffff";
 
-/** O id é também o nome da cor, como aparece no app: "camiseta preta". */
+/** Só o contorno: a cor é a do que estiver atrás. */
+export const NO_SHIRT = "sem camisa";
+
+/** O id é também o nome, como aparece no app. */
 export const SHIRTS: Shirt[] = [
   { id: "preta", color: BLACK, ink: WHITE },
   { id: "branca", color: WHITE, ink: BLACK },
@@ -16,7 +19,11 @@ export const SHIRTS: Shirt[] = [
   { id: "laranja", color: "#f07f1f", ink: BLACK },
   { id: "roxa", color: "#6b3fa0", ink: WHITE },
   { id: "rosa", color: "#f28bb8", ink: BLACK },
+  { id: NO_SHIRT, color: "transparent", ink: WHITE, ring: WHITE },
 ];
+
+/** "camiseta preta", ou "sem camisa". */
+export const shirtLabel = (id: string) => (id === NO_SHIRT ? id : `camiseta ${id}`);
 
 export const shirtColor = (id: string) => SHIRTS.find((s) => s.id === id)?.color ?? WHITE;
 

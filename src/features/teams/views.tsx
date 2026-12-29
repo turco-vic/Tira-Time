@@ -1,5 +1,5 @@
 import { shownOverall, type TeamView } from "../../domain/overall";
-import { shirtColor } from "../../domain/shirts";
+import { NO_SHIRT, shirtColor, shirtLabel } from "../../domain/shirts";
 import type { FieldType } from "../../domain/types";
 import { LineupPitch, playerLabel, type LineupTeam, type Selection } from "./Lineup";
 import { EmptyRow, PlayerRow } from "./PlayerRow";
@@ -41,7 +41,7 @@ export function FixedRow({ title, fixed, selectedId, onSelect }: Selection & { t
 }
 
 export const ShirtDot = ({ shirt }: { shirt: string }) => (
-  <i className={styles.shirt} role="img" aria-label={`camiseta ${shirt}`} style={{ background: shirtColor(shirt) }} />
+  <i className={shirt === NO_SHIRT ? `${styles.shirt} ${styles.noShirt}` : styles.shirt} role="img" aria-label={shirtLabel(shirt)} style={{ background: shirtColor(shirt) }} />
 );
 
 function TeamTitle({ team }: { team: LineupTeam }) {

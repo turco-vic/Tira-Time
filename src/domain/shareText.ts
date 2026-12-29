@@ -1,6 +1,7 @@
 import { formatGameDate } from "./formatDate.js";
 import { groupTitle, rotatingSlot, slotLabel } from "./overall.js";
 import { reserveName } from "./playerNames.js";
+import { shirtLabel } from "./shirts.js";
 import { reserveTeam } from "./swap.js";
 import type { DrawResult, Formation, SportConfig } from "./types.js";
 
@@ -25,7 +26,7 @@ export function shareText({ config, formation, result, names, title, startsAt, l
 
   const header = [`*${clean(title)}*`, formatGameDate(startsAt), ...(location ? [clean(location)] : [])];
   const teams = result.teams.map((team) => [
-    `*${clean(team.name)}*${team.shirt ? ` (camiseta ${team.shirt})` : ""}`,
+    `*${clean(team.name)}*${team.shirt ? ` (${shirtLabel(team.shirt)})` : ""}`,
     ...formation.slots.flatMap((slot) => {
       const id = team.lineup[slot.id];
       if (!id) return [];

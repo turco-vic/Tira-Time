@@ -51,9 +51,9 @@ test("reserva de um time só troca com quem é dele, e quem sai fica no lugar", 
 
 test("texto do WhatsApp com camiseta e reserva de um time", () => {
   const [first, second] = result.teams;
-  const text = shareText({ config, formation: f, result: { ...result, teams: [{ ...first!, shirt: "preta" }, second!], reserveTeams: [1] }, names: new Map(players.map((p) => [p.id, p.id])), title: "Pelada", startsAt: "2026-12-30T23:00:00Z" });
+  const text = shareText({ config, formation: f, result: { ...result, teams: [{ ...first!, shirt: "preta" }, { ...second!, shirt: "sem camisa" }], reserveTeams: [1] }, names: new Map(players.map((p) => [p.id, p.id])), title: "Pelada", startsAt: "2026-12-30T23:00:00Z" });
   assert.match(text, /\*Time 1\* \(camiseta preta\)\n/);
-  assert.match(text, /\*Time 2\*\n/);
+  assert.match(text, /\*Time 2\* \(sem camisa\)\n/);
   assert.match(text, /\*Reservas\*\nr1 \(Time 2\)$/);
 });
 

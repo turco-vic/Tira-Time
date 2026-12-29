@@ -1,5 +1,5 @@
 import { shownOverall, type SlotView, type TeamView } from "../../domain/overall";
-import { bibOf, shirtColor } from "../../domain/shirts";
+import { bibOf, NO_SHIRT, shirtColor, shirtLabel } from "../../domain/shirts";
 import type { FieldShape, FieldType } from "../../domain/types";
 import { arrange, fitName, LINE, pickHeight, type Measure, type Sizes } from "../teams/arrange";
 
@@ -227,14 +227,16 @@ function teamTitle(ctx: Ctx, team: TeamView, { showOverall, theme }: ImageInput,
     ctx.fill();
     ctx.strokeStyle = muted;
     ctx.lineWidth = 2;
+    if (team.shirt === NO_SHIRT) ctx.setLineDash([5, 4]);
     ctx.stroke();
+    ctx.setLineDash([]);
     const start = after + 2 * radius + 8;
     const room = x + w - start - (showOverall ? 48 : 0);
-    const long = `camiseta ${team.shirt}`;
+    const long = shirtLabel(team.shirt);
     ctx.font = body(30);
     const name = ctx.measureText(long).width <= room ? long : team.shirt;
-    const { size } = fitName(measurer(ctx, body), name, room, 30, 1);
-    write(ctx, name, start, middle, { font: body(size), color: muted });
+    const { lines, size } = fitName(measurer(ctx, body), name, room, 30);
+    lines.forEach((line, i) => write(ctx, line, start, middle + (i - (lines.length - 1) / 2) * size * LINE, { font: body(size), color: muted }));
   }
   if (showOverall) write(ctx, String(team.overall), x + w, y + h / 2, { font: display(48), color, align: "right" });
 }

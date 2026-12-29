@@ -61,6 +61,10 @@
   font-weight: 500;
 }
 
+.colors button:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
+
 .colors button[aria-pressed="true"] {
   border-color: var(--text);
   background: var(--text);
