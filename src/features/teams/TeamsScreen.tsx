@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate } from "../../domain/formatDate";
 import { groupTitle } from "../../domain/overall";
+import { reserveTeam } from "../../domain/swap";
 import type { DrawResult } from "../../domain/types";
 import { ActionBar, Button, Confirm } from "../../ui/controls";
 import { ChevronDownIcon } from "../../ui/icons";
@@ -12,7 +13,7 @@ import { Matches } from "../matches/Matches";
 import { useMatches } from "../matches/useMatches";
 import styles from "./TeamsScreen.module.css";
 import { outsideTeams, useTeams } from "./useTeams";
-import { FieldView, FixedRow, ListView, StackedView } from "./views";
+import { FieldView, FixedRow, ListView, Shirts, StackedView } from "./views";
 import { saveView, savedView, ViewSwitch, type View } from "./ViewSwitch";
 
 export function TeamsScreen() {
@@ -33,7 +34,7 @@ function Teams({ result }: { result: DrawResult }) {
   const [view, setView] = useState<View>(savedView);
   const [pair, setPair] = useState<[number, number]>([0, 1]);
 
-  const reserves = outsideTeams(sport.config, players, result.reserves);
+  const reserves = outsideTeams(sport.config, players, result.reserves).map((r) => ({ ...r, team: reserveTeam(result, r.id) }));
   const fixed = outsideTeams(sport.config, players, result.fixed ?? [], sport.config.rotatingPositionId);
   const improvised = teams.flatMap((t) => t.slots).filter((s) => s.outOfPosition && s.player);
   const crowded = teams
@@ -52,6 +53,7 @@ function Teams({ result }: { result: DrawResult }) {
     note: notes.join(". ") || null,
     selectedId: selected?.id ?? null,
     onSelect: state.select,
+    onReserveTeam: state.setReserveTeam,
   };
 
   return (
@@ -101,6 +103,8 @@ function Teams({ result }: { result: DrawResult }) {
       {view === "field" && <FieldView {...shared} pair={pair} />}
       {view === "list" && <ListView {...shared} />}
       {view === "stacked" && <StackedView {...shared} />}
+
+      <Shirts teams={teams} onChange={state.setShirt} />
 
       <Matches
         teams={teams}

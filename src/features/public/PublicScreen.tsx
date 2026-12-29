@@ -3,6 +3,7 @@ import { games } from "../../data";
 import { NotFound } from "../../data/repositories";
 import { useData } from "../../data/useData";
 import { formatGameDate } from "../../domain/formatDate";
+import { reserveName } from "../../domain/playerNames";
 import { Status } from "../../ui/Screen";
 import type { LineupTeam } from "../teams/Lineup";
 import { MatchScore } from "../matches/MatchScore";
@@ -18,6 +19,7 @@ export function PublicScreen() {
   const teams = game.teams.map(
     (team, t): LineupTeam => ({
       name: team.name,
+      shirt: team.shirt,
       overall: null,
       slots: team.slots.map((s, i) => ({
         slot: { id: `${i}`, x: s.x, y: s.y },
@@ -30,6 +32,7 @@ export function PublicScreen() {
     }),
   );
   const [top, bottom] = teams;
+  const shirts = teams.flatMap((t) => (t.shirt ? [`${t.name}: ${t.shirt}`] : []));
 
   return (
     <main className={game.fixed ? `${styles.screen} ${styles.withFixed}` : styles.screen}>
@@ -44,7 +47,15 @@ export function PublicScreen() {
         </p>
       )}
       {teams.length === 2 && top && bottom ? (
-        <FaceOff field={game.field} top={top} bottom={bottom} />
+        <>
+          <FaceOff field={game.field} top={top} bottom={bottom} />
+          {shirts.length > 0 && (
+            <section className={styles.reserves}>
+              <h2>Camisetas</h2>
+              <p>{shirts.join(", ")}</p>
+            </section>
+          )}
+        </>
       ) : (
         <StackedPitches field={game.field} teams={teams} />
       )}
@@ -63,7 +74,7 @@ export function PublicScreen() {
       {game.reserves.length > 0 && (
         <section className={styles.reserves}>
           <h2>Reservas</h2>
-          <p>{game.reserves.join(", ")}</p>
+          <p>{game.reserves.map((name, i) => reserveName(name, game.teams[game.reserveTeams[i] ?? -1]?.name)).join(", ")}</p>
         </section>
       )}
     </main>

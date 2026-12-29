@@ -88,13 +88,64 @@
 .teamTitle {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  gap: 6px;
   padding: 4px 0;
   font-size: 20px;
 }
 
 .teamTitle span {
+  margin-left: auto;
   font-size: 24px;
+}
+
+.teamTitle small {
+  color: var(--muted);
+  font: 400 13px var(--body);
+}
+
+/* Em colunas estreitas, só a bolinha. */
+.columns .teamTitle small {
+  display: none;
+}
+
+.shirt {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+
+.shirtRow,
+.reserve {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.shirtRow > span {
+  flex: 1;
+}
+
+.reserve > button {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+/* 16px evita o zoom automático do iPhone ao tocar. */
+.choice {
+  flex: none;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 400 16px var(--body);
+}
+
+.choice option {
+  background: var(--bg);
 }
 
 .stacked + .stacked {

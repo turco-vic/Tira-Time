@@ -4,7 +4,8 @@ import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate, toInputs } from "../../domain/formatDate";
 import { groupTitle, viewTeam } from "../../domain/overall";
 import { shareText } from "../../domain/shareText";
-import { shownName, shownPlayers } from "../../domain/playerNames";
+import { reserveName, shownName, shownPlayers } from "../../domain/playerNames";
+import { reserveTeam } from "../../domain/swap";
 import type { DrawResult } from "../../domain/types";
 import { ActionBar, Button, Segmented } from "../../ui/controls";
 import { copyText } from "../../ui/copyText";
@@ -50,7 +51,10 @@ function Share({ result }: { result: DrawResult }) {
       field: config.fieldTypes.find((f) => f.id === game.fieldTypeId)!,
       teams: result.teams.map((team) => viewTeam(config, game.formation, team, players)),
       fixed: { title: groupTitle(config), people: outsideTeams(config, players, result.fixed ?? [], config.rotatingPositionId) },
-      reserves: outsideTeams(config, players, result.reserves),
+      reserves: outsideTeams(config, players, result.reserves).map((r) => ({
+        ...r,
+        name: reserveName(r.name, result.teams[reserveTeam(result, r.id) ?? -1]?.name),
+      })),
       link,
     }).then(
       (blob) => {

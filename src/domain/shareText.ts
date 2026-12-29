@@ -1,5 +1,7 @@
 import { formatGameDate } from "./formatDate.js";
 import { groupTitle, rotatingSlot, slotLabel } from "./overall.js";
+import { reserveName } from "./playerNames.js";
+import { reserveTeam } from "./swap.js";
 import type { DrawResult, Formation, SportConfig } from "./types.js";
 
 type ShareInput = {
@@ -23,7 +25,7 @@ export function shareText({ config, formation, result, names, title, startsAt, l
 
   const header = [`*${clean(title)}*`, formatGameDate(startsAt), ...(location ? [clean(location)] : [])];
   const teams = result.teams.map((team) => [
-    `*${clean(team.name)}*`,
+    `*${clean(team.name)}*${team.shirt ? ` (camiseta ${team.shirt})` : ""}`,
     ...formation.slots.flatMap((slot) => {
       const id = team.lineup[slot.id];
       if (!id) return [];
@@ -31,6 +33,6 @@ export function shareText({ config, formation, result, names, title, startsAt, l
     }),
   ]);
   const fixed = result.fixed?.length ? [[`*${groupTitle(config)}*`, ...result.fixed.map(name)]] : [];
-  const reserves = result.reserves.length ? [["*Reservas*", ...result.reserves.map(name)]] : [];
+  const reserves = result.reserves.length ? [["*Reservas*", ...result.reserves.map((id) => reserveName(name(id), result.teams[reserveTeam(result, id) ?? -1]?.name))]] : [];
   return [header, ...fixed, ...teams, ...reserves, ...(url ? [[url]] : [])].map((block) => block.join("\n")).join("\n\n");
 }

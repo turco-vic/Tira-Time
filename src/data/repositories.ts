@@ -28,10 +28,12 @@ export type PublicGame = {
   startsAt: string;
   location: string | null;
   field: Pick<FieldType, "width" | "height" | "shapes">;
-  teams: { name: string; slots: { label: string; x: number; y: number; player: string | null; rotating: boolean }[] }[];
+  teams: { name: string; shirt: string | null; slots: { label: string; x: number; y: number; player: string | null; rotating: boolean }[] }[];
   /** Fixos no campo, que não são de nenhum time. */
   fixed: { title: string; players: string[] } | null;
   reserves: string[];
+  /** Na ordem de `reserves`: o índice do time do reserva, ou null. */
+  reserveTeams: (number | null)[];
   matchMinutes: number;
   /** Times são índices em `teams`. */
   matches: Omit<Match, "id" | "goals">[];

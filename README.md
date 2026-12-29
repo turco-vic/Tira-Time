@@ -21,6 +21,7 @@ O Tira Time usa as notas e as posições dos jogadores para montar times de for�
 - Campo, society e quadra, com número variável de jogadores por time
 - Apelido opcional. Nos times aparece o apelido ou, sem ele, o nome completo, sempre inteiro. Nomes repetidos no grupo geram um aviso
 - Troca de jogadores por toque depois do sorteio
+- Cor da camiseta de cada time e reserva livre ou de um time só
 - Três visualizações dos times: campo, lista e empilhados
 - Link público do jogo com os times e o placar, sem notas nem overalls
 - Partidas com placar e autores dos gols, sugestão da próxima (quem perde sai ou rodízio fixo) e resumo com vitórias e artilheiros

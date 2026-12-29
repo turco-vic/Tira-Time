@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { shownOverall, type SlotView } from "../../domain/overall";
+import { bibOf } from "../../domain/shirts";
 import type { FieldType } from "../../domain/types";
 import { arrange, LINE, pickHeight, type Measure, type Sizes, type Spot } from "./arrange";
 import styles from "./Lineup.module.css";
@@ -12,7 +13,7 @@ export type LineupSlot = Pick<SlotView, "label" | "overall" | "outOfPosition" | 
   slot: { id: string; x: number; y: number };
   player: { id: string; name: string; unknown: boolean } | null;
 };
-export type LineupTeam = { name: string; overall: number | null; slots: LineupSlot[] };
+export type LineupTeam = { name: string; shirt: string | null; overall: number | null; slots: LineupSlot[] };
 
 export function playerLabel({ player, label, overall, outOfPosition, rotating }: LineupSlot): string {
   return `${player?.name}, ${label}${player?.unknown ? ", sem notas" : overall === null ? "" : `, ${overall}`}${outOfPosition ? ", fora de posição" : ""}${rotating ? ", rodízio" : ""}`;
@@ -47,6 +48,11 @@ function useBox() {
   return { ref, box };
 }
 
+function bibStyle(team: LineupTeam, dark: boolean) {
+  const { color, ink, ring = color } = bibOf(team.shirt, dark);
+  return { "--bib": color, "--on-bib": ink, "--ring": ring } as CSSProperties;
+}
+
 type Side = { team: LineupTeam; dark: boolean };
 type Props = {
   field: Pick<FieldType, "width" | "height" | "shapes">;
@@ -73,7 +79,7 @@ export function LineupPitch({ field, sides, className, style, selection, childre
         <Pitch field={field} half={half} style={{ height: total }}>
           {children}
           {sides.map(({ team, dark }, i) => (
-            <ul key={team.name} className={dark ? styles.dark : styles.light} aria-label={team.name}>
+            <ul key={team.name} style={bibStyle(team, dark)} aria-label={team.name}>
               {layout.teams[i]!.map((spot) => (
                 <Player key={spot.item.view.slot.id} spot={spot} top={i * layout.h} sizes={layout.sizes} selection={selection} />
               ))}

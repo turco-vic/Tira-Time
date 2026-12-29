@@ -3,7 +3,7 @@ import { games } from "../../data";
 import type { GameDetails } from "../../data/repositories";
 import { overall, shownOverall, viewTeam } from "../../domain/overall";
 import { shownPlayers } from "../../domain/playerNames";
-import { swapPlayers } from "../../domain/swap";
+import { reserveTeam, swapLimit, swapPlayers } from "../../domain/swap";
 import type { DrawResult, RatedPlayer, SportConfig } from "../../domain/types";
 import type { Reserve } from "./views";
 
@@ -46,11 +46,24 @@ export function useTeams({ groupId, config, game, result, setGame }: Input) {
     cancel: () => setSelectedId(null),
     select(id: string) {
       setPrevious(null);
-      if (selectedId && selectedId !== id) {
+      setError(null);
+      const limit = selectedId && swapLimit(result, selectedId, id);
+      if (limit) {
+        const team = result.teams[limit.team]!.name;
+        setError(`${players.get(limit.reserve)?.name} é reserva só do ${team}: troque com alguém do ${team}.`);
+      } else if (selectedId && selectedId !== id) {
         const next = swapPlayers(result, selectedId, id, { config, formation, rotatingMode, players });
         if (next !== result) apply(next);
       }
       setSelectedId(selectedId ? null : id);
+    },
+    setShirt(index: number, shirt: string | null) {
+      setPrevious(null);
+      apply({ ...result, teams: result.teams.map((t, i) => (i === index ? { ...t, shirt } : t)) });
+    },
+    setReserveTeam(id: string, team: number | null) {
+      setPrevious(null);
+      apply({ ...result, reserveTeams: result.reserves.map((r) => (r === id ? team : reserveTeam(result, r))) });
     },
     async redraw(discardMatches = false) {
       setDrawing(true);

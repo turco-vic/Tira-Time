@@ -1,4 +1,5 @@
 import { shownOverall, type SlotView, type TeamView } from "../../domain/overall";
+import { bibOf, shirtColor } from "../../domain/shirts";
 import type { FieldShape, FieldType } from "../../domain/types";
 import { arrange, fitName, LINE, pickHeight, type Measure, type Sizes } from "../teams/arrange";
 
@@ -35,7 +36,6 @@ const THEMES = {
 };
 export type ImageTheme = keyof typeof THEMES;
 type Colors = (typeof THEMES)[ImageTheme];
-const DARK_BIB = "#171917";
 const TURF_LINE = "rgb(255 255 255 / 32%)";
 const WHITE = "#ffffff";
 
@@ -176,6 +176,7 @@ function bestHeight(ctx: Ctx, input: ImageInput, w: number, base: number, sizes:
 function lineup(ctx: Ctx, input: ImageInput, team: TeamView, { box, flip, dark, sizes }: LineupOptions) {
   const { showOverall } = input;
   const { circle, note, gap } = sizes;
+  const bib = bibOf(team.shirt, dark);
   const { spots } = arrange(itemsOf(input, team), { w: box.w, h: box.h, flip }, sizes, measurer(ctx, display));
   for (const spot of spots) {
     const { view, note: small } = spot.item;
@@ -185,11 +186,16 @@ function lineup(ctx: Ctx, input: ImageInput, team: TeamView, { box, flip, dark, 
     ctx.beginPath();
     ctx.arc(x, cy, circle / 2 - (player ? 0 : 2), 0, 2 * Math.PI);
     if (player) {
-      ctx.fillStyle = dark ? DARK_BIB : WHITE;
+      ctx.fillStyle = bib.color;
       ctx.fill();
+      if (bib.ring) {
+        ctx.strokeStyle = bib.ring;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
       const inside = showOverall ? String(shownOverall(player, view.overall)) : view.label;
       const fitted = fit(ctx, inside, circle * 0.8, Math.round(circle * (showOverall ? 0.6 : 0.42)), display);
-      write(ctx, fitted.text, x, cy, { font: fitted.font, color: dark ? WHITE : DARK_BIB, align: "center" });
+      write(ctx, fitted.text, x, cy, { font: fitted.font, color: bib.ink, align: "center" });
     } else {
       ctx.strokeStyle = "rgb(255 255 255 / 60%)";
       ctx.lineWidth = 3;
@@ -210,8 +216,26 @@ function lineup(ctx: Ctx, input: ImageInput, team: TeamView, { box, flip, dark, 
 }
 
 function teamTitle(ctx: Ctx, team: TeamView, { showOverall, theme }: ImageInput, { x, y, w, h }: Box) {
-  const { text: color } = THEMES[theme];
-  write(ctx, team.name, x, y + h / 2, { font: display(44), color });
+  const { text: color, muted } = THEMES[theme];
+  const middle = y + h / 2;
+  const after = x + write(ctx, team.name, x, middle, { font: display(44), color }) + 12;
+  if (team.shirt) {
+    const radius = 12;
+    ctx.beginPath();
+    ctx.arc(after + radius, middle, radius, 0, 2 * Math.PI);
+    ctx.fillStyle = shirtColor(team.shirt);
+    ctx.fill();
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const start = after + 2 * radius + 8;
+    const room = x + w - start - (showOverall ? 48 : 0);
+    const long = `camiseta ${team.shirt}`;
+    ctx.font = body(30);
+    const name = ctx.measureText(long).width <= room ? long : team.shirt;
+    const { size } = fitName(measurer(ctx, body), name, room, 30, 1);
+    write(ctx, name, start, middle, { font: body(size), color: muted });
+  }
   if (showOverall) write(ctx, String(team.overall), x + w, y + h / 2, { font: display(48), color, align: "right" });
 }
 

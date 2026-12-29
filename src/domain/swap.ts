@@ -15,13 +15,30 @@ export function refreshRotating(result: DrawResult, { config, formation, rotatin
   };
 }
 
-/** Troca dois jogadores de lugar, de qualquer time, das reservas ou dos fixos. Não altera o original. */
+/** Índice do único time em que o reserva pode entrar, ou null. */
+export const reserveTeam = (result: DrawResult, id: string) => result.reserveTeams?.[result.reserves.indexOf(id)] ?? null;
+
+/** O vínculo que impede a troca: reserva de um time só troca com quem é desse time. */
+export function swapLimit(result: DrawResult, a: string, b: string): { reserve: string; team: number } | null {
+  for (const [reserve, other] of [[a, b], [b, a]] as const) {
+    const team = reserveTeam(result, reserve);
+    if (team === null || reserveTeam(result, other) === team) continue;
+    if (!Object.values(result.teams[team]!.lineup).includes(other)) return { reserve, team };
+  }
+  return null;
+}
+
+/**
+ * Troca dois jogadores de lugar, de qualquer time, das reservas ou dos fixos. Não altera o original.
+ * O vínculo é da vaga: quem sai para um reserva do time passa a ser o reserva dele.
+ */
 export function swapPlayers(result: DrawResult, a: string, b: string, context: Context): DrawResult {
   const everyone = playerIds(result);
-  if (a === b || !everyone.includes(a) || !everyone.includes(b)) return result;
+  if (a === b || !everyone.includes(a) || !everyone.includes(b) || swapLimit(result, a, b)) return result;
   const other = <T extends string | null>(id: T) => (id === a ? b : id === b ? a : id);
   return refreshRotating(
     {
+      ...result,
       teams: result.teams.map((team) => ({
         ...team,
         lineup: Object.fromEntries(Object.entries(team.lineup).map(([slot, id]) => [slot, other(id)])),
@@ -49,6 +66,8 @@ export function isValidResult(result: DrawResult, formation: Formation, teamCoun
     result.teams.length === teamCount &&
     result.teams.every((t) => Object.keys(t.lineup).sort().join() === slotIds) &&
     ids.length === present.length &&
+    (!result.reserveTeams ||
+      (result.reserveTeams.length === result.reserves.length && result.reserveTeams.every((t) => t === null || (t >= 0 && t < teamCount)))) &&
     [...ids].sort().join() === [...present].sort().join()
   );
 }

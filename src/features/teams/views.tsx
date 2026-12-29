@@ -1,15 +1,17 @@
 import { shownOverall, type TeamView } from "../../domain/overall";
+import { shirtColor, SHIRTS } from "../../domain/shirts";
 import type { FieldType } from "../../domain/types";
 import { LineupPitch, playerLabel, type LineupTeam, type Selection } from "./Lineup";
 import { EmptyRow, PlayerRow } from "./PlayerRow";
 import styles from "./views.module.css";
 
 /** Reserva ou fixo no campo. Sem notas, `overall` é "?". */
-export type Reserve = { id: string; name: string; position: string; overall: number | string };
+export type Reserve = { id: string; name: string; position: string; overall: number | string; team?: number | null };
 
 type Shared = Selection & {
   teams: TeamView[];
   reserves: Reserve[];
+  onReserveTeam: (id: string, team: number | null) => void;
   field: FieldType;
   /** Quem está fora de posição e times com mais de um sem notas. */
   note: string | null;
@@ -38,23 +40,49 @@ export function FixedRow({ title, fixed, selectedId, onSelect }: Selection & { t
   );
 }
 
+export const ShirtDot = ({ shirt }: { shirt: string }) => (
+  <i className={styles.shirt} role="img" aria-label={`camiseta ${shirt}`} style={{ background: shirtColor(shirt) }} />
+);
+
 function TeamTitle({ team }: { team: LineupTeam }) {
   return (
     <h2 className={styles.teamTitle}>
-      {team.name} <span>{team.overall}</span>
+      {team.name}
+      {team.shirt && (
+        <>
+          <ShirtDot shirt={team.shirt} />
+          <small aria-hidden="true">{team.shirt}</small>
+        </>
+      )}
+      <span>{team.overall}</span>
     </h2>
   );
 }
 
-function ReserveList({ reserves, selectedId, onSelect }: Selection & { reserves: Reserve[] }) {
+type ReserveListProps = Selection & Pick<Shared, "teams" | "reserves" | "onReserveTeam">;
+
+function ReserveList({ teams, reserves, onReserveTeam, selectedId, onSelect }: ReserveListProps) {
   if (!reserves.length) return null;
   return (
     <section className={styles.section}>
       <h2>Reservas</h2>
       <ul>
         {reserves.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} className={styles.reserve}>
             <PlayerRow {...r} selected={r.id === selectedId} label={reserveLabel(r)} onSelect={() => onSelect(r.id)} />
+            <select
+              className={styles.choice}
+              aria-label={`${r.name} é reserva de`}
+              value={r.team ?? ""}
+              onChange={(e) => onReserveTeam(r.id, e.target.value === "" ? null : Number(e.target.value))}
+            >
+              <option value="">Qualquer time</option>
+              {teams.map((t, i) => (
+                <option key={t.name} value={i}>
+                  Só do {t.name}
+                </option>
+              ))}
+            </select>
           </li>
         ))}
       </ul>
@@ -134,7 +162,7 @@ function TeamRows({ team, selectedId, onSelect }: Selection & { team: TeamView }
 }
 
 /** Dois times frente a frente. Os demais e as reservas ficam em linhas abaixo. */
-export function FieldView({ teams, pair, reserves, field, note, ...selection }: Shared & { pair: [number, number] }) {
+export function FieldView({ teams, pair, reserves, onReserveTeam, field, note, ...selection }: Shared & { pair: [number, number] }) {
   const others = teams.filter((_, i) => !pair.includes(i));
   return (
     <>
@@ -147,12 +175,37 @@ export function FieldView({ teams, pair, reserves, field, note, ...selection }: 
           ))}
         </div>
       )}
-      <ReserveList reserves={reserves} {...selection} />
+      <ReserveList teams={teams} reserves={reserves} onReserveTeam={onReserveTeam} {...selection} />
     </>
   );
 }
 
-export function ListView({ teams, reserves, note, selectedId, onSelect }: Shared) {
+/** A cor que cada time vai usar. */
+export function Shirts({ teams, onChange }: { teams: TeamView[]; onChange: (team: number, shirt: string | null) => void }) {
+  return (
+    <section className={styles.section}>
+      <h2>Camisetas</h2>
+      <ul>
+        {teams.map((team, i) => (
+          <li key={team.name} className={styles.shirtRow}>
+            <span>{team.name}</span>
+            {team.shirt && <ShirtDot shirt={team.shirt} />}
+            <select className={styles.choice} aria-label={`Camiseta do ${team.name}`} value={team.shirt ?? ""} onChange={(e) => onChange(i, e.target.value || null)}>
+              <option value="">Sem cor</option>
+              {SHIRTS.map(({ id }) => (
+                <option key={id} value={id}>
+                  {id[0]!.toUpperCase() + id.slice(1)}
+                </option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function ListView({ teams, reserves, onReserveTeam, note, selectedId, onSelect }: Shared) {
   const selection = { selectedId, onSelect };
   return (
     <>
@@ -162,17 +215,17 @@ export function ListView({ teams, reserves, note, selectedId, onSelect }: Shared
         ))}
       </div>
       <Note>{note}</Note>
-      <ReserveList reserves={reserves} {...selection} />
+      <ReserveList teams={teams} reserves={reserves} onReserveTeam={onReserveTeam} {...selection} />
     </>
   );
 }
 
-export function StackedView({ teams, reserves, field, note, ...selection }: Shared) {
+export function StackedView({ teams, reserves, onReserveTeam, field, note, ...selection }: Shared) {
   return (
     <>
       <StackedPitches teams={teams} field={field} selection={selection} />
       <Note>{note}</Note>
-      <ReserveList reserves={reserves} {...selection} />
+      <ReserveList teams={teams} reserves={reserves} onReserveTeam={onReserveTeam} {...selection} />
     </>
   );
 }

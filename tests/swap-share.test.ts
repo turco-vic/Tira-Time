@@ -4,7 +4,7 @@ import { brToIso, formatGameDate, fromInputs, isoToBr, isTime, maskDate, maskTim
 import { formationsFor } from "../src/domain/formations.js";
 import { viewTeam } from "../src/domain/overall.js";
 import { shareText } from "../src/domain/shareText.js";
-import { isValidResult, swapPlayers } from "../src/domain/swap.js";
+import { isValidResult, reserveTeam, swapLimit, swapPlayers } from "../src/domain/swap.js";
 import type { DrawResult } from "../src/domain/types.js";
 import { byId, config, formation, player } from "./helpers.js";
 
@@ -34,6 +34,27 @@ test("troca entre times e com a reserva, sem alterar o original", () => {
   const inside = swapPlayers(result, "a1", "a4", context);
   assert.deepEqual([inside.teams[0]!.lineup.fixo, inside.teams[0]!.lineup.pivo], ["a4", "a1"]);
   assert.deepEqual(result, before);
+});
+
+test("reserva de um time só troca com quem é dele, e quem sai fica no lugar", () => {
+  const linked: DrawResult = { ...result, reserveTeams: [1] };
+  assert.deepEqual(swapLimit(linked, "a4", "r1"), { reserve: "r1", team: 1 });
+  assert.equal(swapPlayers(linked, "r1", "a4", context), linked);
+  const swapped = swapPlayers(linked, "r1", "b4", context);
+  assert.equal(swapped.teams[1]!.lineup.pivo, "r1");
+  assert.deepEqual([swapped.reserves, reserveTeam(swapped, "b4"), reserveTeam(swapped, "r1")], [["b4"], 1, null]);
+  assert.notEqual(swapPlayers(linked, "a1", "b1", context), linked, "os demais trocam entre times");
+  const two: DrawResult = { ...result, reserves: ["r1", "r2", "r3"], reserveTeams: [1, 1, null] };
+  assert.equal(swapLimit(two, "r1", "r2"), null);
+  assert.ok(swapLimit(two, "r3", "r1"));
+});
+
+test("texto do WhatsApp com camiseta e reserva de um time", () => {
+  const [first, second] = result.teams;
+  const text = shareText({ config, formation: f, result: { ...result, teams: [{ ...first!, shirt: "preta" }, second!], reserveTeams: [1] }, names: new Map(players.map((p) => [p.id, p.id])), title: "Pelada", startsAt: "2026-12-30T23:00:00Z" });
+  assert.match(text, /\*Time 1\* \(camiseta preta\)\n/);
+  assert.match(text, /\*Time 2\*\n/);
+  assert.match(text, /\*Reservas\*\nr1 \(Time 2\)$/);
 });
 
 test("em rodízio, nem goleiro de posição tira o time do rodízio", () => {

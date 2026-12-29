@@ -91,7 +91,7 @@ export type SlotView = {
   rotating: boolean;
 };
 
-export type TeamView = { name: string; overall: number; slots: SlotView[] };
+export type TeamView = { name: string; shirt: string | null; overall: number; slots: SlotView[] };
 
 /** Tudo que a tela precisa para desenhar um time. */
 export function viewTeam(
@@ -120,5 +120,5 @@ export function viewTeam(
       rotating,
     };
   });
-  return { name: team.name, overall: count ? Math.round(sum / count) : 0, slots };
+  return { name: team.name, shirt: team.shirt ?? null, overall: count ? Math.round(sum / count) : 0, slots };
 }

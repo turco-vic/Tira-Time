@@ -28,7 +28,7 @@
 .number {
   display: grid;
   place-items: center;
-  border: 2px solid var(--bib);
+  border: 2px solid var(--ring);
   border-radius: 50%;
   background: var(--bib);
   color: var(--on-bib);
@@ -38,16 +38,6 @@
 .number small {
   font-size: 12px;
   white-space: nowrap;
-}
-
-.light {
-  --bib: #ffffff;
-  --on-bib: #171917;
-}
-
-.dark {
-  --bib: #171917;
-  --on-bib: #ffffff;
 }
 
 .improvised {

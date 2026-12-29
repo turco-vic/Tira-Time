@@ -8,6 +8,7 @@ import { chooseFormation, sizeLimits } from "../../src/domain/formations.js";
 import { countFixed } from "../../src/domain/gameOptions.js";
 import { MATCH_RULES } from "../../src/domain/matches.js";
 import { averageRatings } from "../../src/domain/overall.js";
+import { SHIRTS } from "../../src/domain/shirts.js";
 import { isValidResult, refreshRotating } from "../../src/domain/swap.js";
 import { ROTATING_MODES, type Formation, type RatedPlayer, type RotatingMode, type SportConfig } from "../../src/domain/types.js";
 import type { CurrentGroup, Deps, GroupEnv } from "../context.js";
@@ -35,8 +36,9 @@ const gameBody = (config: SportConfig) =>
   });
 
 const resultBody = z.strictObject({
-  teams: z.array(z.object({ lineup: z.record(z.string(), z.guid().nullable()) })),
+  teams: z.array(z.object({ lineup: z.record(z.string(), z.guid().nullable()), shirt: z.enum(SHIRTS.map((s) => s.id)).nullable().optional() })),
   reserves: z.array(z.guid()),
+  reserveTeams: z.array(z.int().nullable()).optional(),
   fixed: z.array(z.guid()).optional(),
 });
 
@@ -54,6 +56,8 @@ const summary = {
   matchRule: games.matchRule,
   publicSlug: games.publicSlug,
 };
+
+const shirtOf = (shirt: string | null | undefined) => (shirt ? { shirt } : {});
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
@@ -204,7 +208,7 @@ export function gameRoutes({ db, atomic }: Deps) {
       const onField = game.rotatingMode === "field" ? countFixed(group.sportConfig, game.players) : 0;
       if (game.rotatingMode === "field" && !onField) throw fail(422, "Ninguém presente para ficar fixo no campo");
       if (game.players.length - onField < needed) throw fail(422, `Marque pelo menos ${needed + onField} jogadores`);
-      const drawResult = draw({
+      const drawn = draw({
         config: group.sportConfig,
         formation: game.formation,
         teamCount: game.teamCount,
@@ -212,6 +216,8 @@ export function gameRoutes({ db, atomic }: Deps) {
         rotatingMode: game.rotatingMode,
         players: game.players,
       });
+      // As camisetas são dos times, não de quem caiu neles.
+      const drawResult = { ...drawn, teams: drawn.teams.map((t, i) => ({ ...t, ...shirtOf(game.drawResult?.teams[i]?.shirt) })) };
       await atomic([db.update(games).set({ drawResult }).where(inGroup(group, game.id)), clearMatches(game.id)]);
       return c.json({ ...game, drawResult, matches: [] });
     })
@@ -222,9 +228,17 @@ export function gameRoutes({ db, atomic }: Deps) {
       const saved = game.drawResult;
       if (!saved) throw fail(409, "Este jogo precisa ser sorteado de novo");
       const { formation } = game;
+      // Um app aberto antes da atualização não manda camiseta nem vínculo: vale o que está salvo.
+      const reserveTeams = body.reserveTeams ?? saved.reserveTeams;
       const edited = {
-        teams: body.teams.map((t, i) => ({ name: saved.teams[i]?.name ?? "", lineup: t.lineup, rotating: false })),
+        teams: body.teams.map((t, i) => ({
+          name: saved.teams[i]?.name ?? "",
+          lineup: t.lineup,
+          rotating: false,
+          ...shirtOf(t.shirt === undefined ? saved.teams[i]?.shirt : t.shirt),
+        })),
         reserves: body.reserves,
+        ...(reserveTeams?.some((t) => t !== null) && { reserveTeams }),
         ...(game.rotatingMode === "field" && { fixed: body.fixed ?? [] }),
       };
       if (!isValidResult(edited, formation, game.teamCount, game.players.map((p) => p.id))) {

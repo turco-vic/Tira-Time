@@ -69,11 +69,15 @@ export type DrawTeam = {
   lineup: Record<string, string | null>;
   /** true: quem ocupa o slot de rodízio não conta na força do time */
   rotating: boolean;
+  /** Cor da camiseta, um id de SHIRTS. */
+  shirt?: string | null;
 };
 
 export type DrawResult = {
   teams: DrawTeam[];
   reserves: string[];
+  /** Para cada reserva, na mesma ordem, o índice do único time em que pode entrar. Nulo: qualquer um. */
+  reserveTeams?: (number | null)[];
   /** Fixos no campo: ficam na posição de rodízio para todos os times. Só existe no modo "field". */
   fixed?: string[];
 };

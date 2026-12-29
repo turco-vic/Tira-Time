@@ -204,12 +204,36 @@ test("jogo: cria, sorteia, troca e mostra no link público sem notas", async () 
 
   const page = await api.anonymous("GET", publicUrl);
   assert.equal(page.status, 200);
-  assert.deepEqual(Object.keys(page.body).sort(), ["field", "fixed", "groupName", "location", "matchMinutes", "matches", "reserves", "startsAt", "teams"]);
+  assert.deepEqual(Object.keys(page.body).sort(), ["field", "fixed", "groupName", "location", "matchMinutes", "matches", "reserveTeams", "reserves", "startsAt", "teams"]);
   assert.deepEqual(Object.keys(page.body.teams[0].slots[0]).sort(), ["label", "player", "rotating", "x", "y"]);
   assert.doesNotMatch(page.text, /rating|overall|weight|email|ana@/i);
   for (const id of ids) assert.ok(!page.text.includes(id));
   assert.equal(page.body.teams.length, 2);
   assert.equal(page.body.reserves.length, 1);
+});
+
+test("camiseta e reserva de um time: salvam, aparecem no link público e a cor fica no novo sorteio", async () => {
+  const { path, ids } = await newGroup(ana);
+  const game = (await ana("POST", `${path}/games`, gameBody(ids))).body;
+  const url = `${path}/games/${game.id}`;
+  const { drawResult } = (await ana("POST", `${url}/draw`)).body;
+  const put = (change: object) => ana("PUT", `${url}/result`, { ...drawResult, ...change });
+  const teams = drawResult.teams.map((t: object, i: number) => ({ ...t, shirt: i ? "branca" : "preta" }));
+  const shirts = (r: { teams: { shirt?: string }[] }) => r.teams.map((t) => t.shirt);
+  assert.equal((await put({ teams, reserveTeams: [1] })).status, 200);
+  const page = (await api.anonymous("GET", `/public/games/${game.publicSlug}`)).body;
+  assert.deepEqual([shirts(page), page.reserveTeams], [["preta", "branca"], [1]]);
+  assert.equal((await put({ reserveTeams: [2] })).status, 409, "time inexistente");
+  assert.equal((await put({ reserveTeams: [1, 1] })).status, 409, "mais vínculos que reservas");
+  assert.equal((await put({ teams: teams.map((t: object) => ({ ...t, shirt: "xadrez" })) })).status, 400);
+  // App antigo, que não conhece os campos, não apaga o que foi escolhido.
+  const old = (await put({})).body.drawResult;
+  assert.deepEqual([shirts(old), old.reserveTeams], [["preta", "branca"], [1]]);
+  const free = (await put({ teams: teams.map((t: object) => ({ ...t, shirt: null })), reserveTeams: [null] })).body.drawResult;
+  assert.deepEqual(free, drawResult);
+  await put({ teams, reserveTeams: [1] });
+  const again = (await ana("POST", `${url}/draw`)).body.drawResult;
+  assert.deepEqual([shirts(again), again.reserveTeams], [["preta", "branca"], undefined]);
 });
 
 test("mudar presentes ou formato só descarta o sorteio com confirmação; mudar local não pede", async () => {

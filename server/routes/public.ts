@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { groupTitle, rotatingSlot, slotLabel } from "../../src/domain/overall.js";
 import { shownName } from "../../src/domain/playerNames.js";
+import { reserveTeam } from "../../src/domain/swap.js";
 import type { Deps } from "../context.js";
 import { gamePlayers, games, groups, players, sports } from "../db/schema.js";
 import { fail } from "../http.js";
@@ -37,7 +38,7 @@ export function publicRoutes({ db }: Deps) {
         .where(eq(gamePlayers.gameId, game.id)),
       loadMatches(db, game.id),
     ]);
-    const { formation } = game;
+    const { formation, result } = game;
     const names = new Map(rows.map((r) => [r.id, shownName(r)]));
     const shown = (id: string) => names.get(id) ?? "";
     const rotatingId = rotatingSlot(game.config, formation)?.id;
@@ -49,6 +50,7 @@ export function publicRoutes({ db }: Deps) {
       field: { width: field.width, height: field.height, shapes: field.shapes },
       teams: game.result.teams.map((team) => ({
         name: team.name,
+        shirt: team.shirt ?? null,
         slots: formation.slots.map((slot) => ({
           label: slotLabel(game.config, slot),
           x: slot.x,
@@ -61,6 +63,7 @@ export function publicRoutes({ db }: Deps) {
         ? { title: groupTitle(game.config), players: game.result.fixed.map(shown) }
         : null,
       reserves: game.result.reserves.map(shown),
+      reserveTeams: game.result.reserves.map((id) => reserveTeam(result, id)),
       matchMinutes: game.matchMinutes,
       matches: matches.map(({ teamA, teamB, scoreA, scoreB, finished }) => ({ teamA, teamB, scoreA, scoreB, finished })),
     });
