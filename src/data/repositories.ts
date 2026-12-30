@@ -11,6 +11,7 @@ export type PlayerInput = Omit<RatedPlayer, "id" | "unknown">;
 export type GameSettings = {
   startsAt: string;
   location: string | null;
+  mapUrl: string | null;
   fieldTypeId: string;
   playersPerTeam: number;
   teamCount: number;

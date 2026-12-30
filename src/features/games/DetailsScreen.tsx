@@ -6,6 +6,7 @@ import type { GameDetails, GameInput, GameSummary } from "../../data/repositorie
 import { useData } from "../../data/useData";
 import { formationsFor, sizeLimits } from "../../domain/formations";
 import { brToIso, fromInputs, isoToBr, isTime, maskDate, maskTime, toInputs, weekday } from "../../domain/formatDate";
+import { findMapUrl } from "../../domain/maps";
 import type { SportConfig } from "../../domain/types";
 import { ActionBar, Button, Confirm, Labeled } from "../../ui/controls";
 import { BackLink, Screen, Status } from "../../ui/Screen";
@@ -14,14 +15,14 @@ import { GameSteps, useGame } from "./GameLayout";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-type Details = Pick<GameInput, "startsAt" | "location">;
+type Details = Pick<GameInput, "startsAt" | "location" | "mapUrl">;
 
 /** Repete o último jogo na semana seguinte. */
 function nextDetails(last?: GameSummary): Details {
-  if (!last) return { startsAt: fromInputs(toInputs(new Date()).date, "20:00"), location: null };
+  if (!last) return { startsAt: fromInputs(toInputs(new Date()).date, "20:00"), location: null, mapUrl: null };
   let next = new Date(last.startsAt).getTime() + 7 * DAY;
   while (next < Date.now()) next += 7 * DAY;
-  return { startsAt: new Date(next).toISOString(), location: last.location };
+  return { startsAt: new Date(next).toISOString(), location: last.location, mapUrl: last.mapUrl };
 }
 
 /** Ponto de partida, até escolher uma das opções calculadas pelos presentes. */
@@ -76,6 +77,11 @@ function DetailsForm({ initial, game, save }: Props) {
   const [date, setDate] = useState(() => isoToBr(toInputs(initial.startsAt).date));
   const [time, setTime] = useState(() => toInputs(initial.startsAt).time);
   const [location, setLocation] = useState(initial.location ?? "");
+  /** Nulo: ainda não mexeram. O link que veio preenchido só vale para o local que veio com ele. */
+  const [typedMap, setTypedMap] = useState<string | null>(null);
+  const map = (typedMap ?? (location.trim() === (initial.location ?? "") ? initial.mapUrl : null) ?? "").trim();
+  const mapUrl = findMapUrl(map);
+  const badMap = map !== "" && !mapUrl;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -131,6 +137,25 @@ function DetailsForm({ initial, game, save }: Props) {
       <Labeled label="Local (opcional)">
         <input value={location} maxLength={120} autoComplete="off" onChange={(e) => setLocation(e.target.value)} />
       </Labeled>
+      <div className={styles.map}>
+        <Labeled label="Link do mapa (opcional)">
+          <input
+            inputMode="url"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            maxLength={2000}
+            placeholder="Google Maps ou Waze"
+            aria-invalid={badMap}
+            aria-describedby="mapa"
+            value={typedMap ?? map}
+            onChange={(e) => setTypedMap(e.target.value)}
+          />
+        </Labeled>
+        <p id="mapa" className={styles.hint} role="status">
+          {badMap ? "Cole um link do Google Maps ou do Waze." : !map && location.trim() ? "Sem link, o texto leva uma busca pelo nome do local." : ""}
+        </p>
+      </div>
 
       {game && (
         <p className={styles.remove}>
@@ -156,8 +181,8 @@ function DetailsForm({ initial, game, save }: Props) {
       <ActionBar error={error}>
         <Button
           variant="primary"
-          disabled={busy || !isoDate || !isTime(time)}
-          onClick={() => isoDate && run(() => save({ startsAt: fromInputs(isoDate, time), location: location.trim() || null }))}
+          disabled={busy || badMap || !isoDate || !isTime(time)}
+          onClick={() => isoDate && run(() => save({ startsAt: fromInputs(isoDate, time), location: location.trim() || null, mapUrl }))}
         >
           Continuar
         </Button>

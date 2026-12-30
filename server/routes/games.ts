@@ -6,6 +6,7 @@ import { z } from "zod";
 import { draw } from "../../src/domain/draw/draw.js";
 import { chooseFormation, sizeLimits } from "../../src/domain/formations.js";
 import { countFixed } from "../../src/domain/gameOptions.js";
+import { findMapUrl } from "../../src/domain/maps.js";
 import { MATCH_RULES } from "../../src/domain/matches.js";
 import { averageRatings } from "../../src/domain/overall.js";
 import { SHIRTS } from "../../src/domain/shirts.js";
@@ -23,6 +24,7 @@ const gameBody = (config: SportConfig) =>
   z.strictObject({
     startsAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
     location: z.string().trim().max(120).nullable().transform((v) => v || null),
+    mapUrl: z.string().max(2000).nullable().refine((v) => !v || findMapUrl(v)).transform((v) => (v ? findMapUrl(v) : null)).optional(),
     fieldTypeId: z.enum(config.fieldTypes.map((f) => f.id)),
     playersPerTeam: z.int().min(1).max(50),
     /** Sem ela, vale a primeira formação do número escolhido. */
@@ -46,6 +48,7 @@ const summary = {
   id: games.id,
   startsAt: games.startsAt,
   location: games.location,
+  mapUrl: games.mapUrl,
   fieldTypeId: games.fieldTypeId,
   playersPerTeam: games.playersPerTeam,
   formation: games.formation,

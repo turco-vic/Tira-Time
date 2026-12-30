@@ -41,6 +41,7 @@ function Share({ result }: { result: DrawResult }) {
     title: group.name,
     startsAt: game.startsAt,
     location: game.location,
+    mapUrl: game.mapUrl,
     url,
   });
   const link = `${window.location.host}/j/${game.publicSlug}`;

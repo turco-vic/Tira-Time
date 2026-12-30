@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { brToIso, formatGameDate, fromInputs, isoToBr, isTime, maskDate, maskTime, toInputs, weekday } from "../src/domain/formatDate.js";
 import { formationsFor } from "../src/domain/formations.js";
 import { viewTeam } from "../src/domain/overall.js";
-import { mapLink } from "../src/domain/maps.js";
+import { findMapUrl, mapLink } from "../src/domain/maps.js";
 import { shareText } from "../src/domain/shareText.js";
 import { isValidResult, reserveTeam, swapLimit, swapPlayers } from "../src/domain/swap.js";
 import type { DrawResult } from "../src/domain/types.js";
@@ -153,6 +153,16 @@ test("link do mapa: vale o informado; sem ele, busca pelo nome do local", () => 
   assert.equal(mapLink("Nova Acec (quadra 3) & Cia", null), "https://www.google.com/maps/search/?api=1&query=Nova%20Acec%20%28quadra%203%29%20%26%20Cia");
   assert.equal(mapLink("Arena", "https://waze.com/ul/abc"), "https://waze.com/ul/abc");
   assert.equal(mapLink(" ", null), null);
+});
+
+test("link colado: aceita Google Maps e Waze, com ou sem o nome junto, e recusa o resto", () => {
+  for (const ok of ["https://maps.app.goo.gl/AbC1", "https://www.google.com/maps/place/Nova+Acec/@-23.5,-46.6,17z", "https://www.google.com.br/maps?q=1", "https://waze.com/ul/h6gy", "https://ul.waze.com/ul?ll=1%2C2"]) {
+    assert.equal(findMapUrl(ok), ok);
+  }
+  assert.equal(findMapUrl("Nova Acec https://maps.app.goo.gl/AbC1 "), "https://maps.app.goo.gl/AbC1");
+  assert.equal(findMapUrl("maps.app.goo.gl/AbC1"), "https://maps.app.goo.gl/AbC1");
+  assert.equal(findMapUrl("http://waze.com/ul/a"), "https://waze.com/ul/a");
+  for (const bad of ["", "Nova Acec", "https://example.com/maps", "https://google.com.golpe.net/maps", "https://google.com@golpe.net/", "javascript:alert(1)", "https://notwaze.com/ul"]) assert.equal(findMapUrl(bad), null, bad);
 });
 test("campos de data e hora usam Brasília nos dois sentidos", () => {
   assert.equal(fromInputs("2026-12-30", "20:00"), "2026-12-30T23:00:00.000Z");

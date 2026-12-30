@@ -373,6 +373,19 @@ test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra
   assert.deepEqual((await ana("GET", url)).body.matches.map((m: { id: string }) => m.id), [first]);
 });
 
+test("link do mapa: salva, é lembrado na lista, não some em outra edição e recusa link de fora", async () => {
+  const { path, ids } = await newGroup(ana);
+  assert.equal((await ana("POST", `${path}/games`, gameBody(ids))).body.mapUrl, null, "opcional");
+  const mapUrl = "https://maps.app.goo.gl/AbC1";
+  const { body: game } = await ana("POST", `${path}/games`, { ...gameBody(ids), mapUrl: `Arena ${mapUrl}` });
+  assert.equal(game.mapUrl, mapUrl);
+  const url = `${path}/games/${game.id}`;
+  assert.equal((await ana("PATCH", url, { location: "Arena 2" })).body.mapUrl, mapUrl);
+  assert.ok((await ana("GET", `${path}/games`)).body.some((g: { mapUrl: string | null }) => g.mapUrl === mapUrl));
+  assert.equal((await ana("PATCH", url, { mapUrl: "https://example.com/x" })).status, 400);
+  assert.equal((await ana("PATCH", url, { mapUrl: null })).body.mapUrl, null);
+});
+
 test("partidas: a fila guarda a ordem, começa quando mandam e aparece no link público", async () => {
   const { path, ids } = await newGroup(ana);
   const created = (await ana("POST", `${path}/games`, gameBody(ids))).body;

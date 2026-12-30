@@ -109,6 +109,8 @@ export const games = pgTable(
     /** Instante absoluto. Exibido em America/Sao_Paulo. */
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     location: text("location"),
+    /** Link do Google Maps ou do Waze. Nulo: o app monta uma busca pelo nome do local. */
+    mapUrl: text("map_url"),
     fieldTypeId: text("field_type_id").notNull(),
     playersPerTeam: integer("players_per_team").notNull(),
     /** Cópia da formação usada: mudar a config do esporte não altera jogos existentes. */
