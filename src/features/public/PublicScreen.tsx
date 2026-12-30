@@ -5,6 +5,7 @@ import { useData } from "../../data/useData";
 import { formatGameDate } from "../../domain/formatDate";
 import { reserveName } from "../../domain/playerNames";
 import { Status } from "../../ui/Screen";
+import { History } from "../history/History";
 import type { LineupTeam } from "../teams/Lineup";
 import { FaceOff, StackedPitches } from "../teams/views";
 import styles from "./PublicScreen.module.css";
@@ -68,6 +69,7 @@ export function PublicScreen() {
           <p>{game.reserves.map((name, i) => reserveName(name, game.teams[game.reserveTeams[i] ?? -1]?.name)).join(", ")}</p>
         </section>
       )}
+      {game.events.length > 0 && <History events={game.events} />}
     </main>
   );
 }

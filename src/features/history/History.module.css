@@ -1,0 +1,22 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.list time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.list b {
+  font-weight: 600;
+}

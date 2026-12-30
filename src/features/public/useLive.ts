@@ -6,8 +6,8 @@ const EVERY = 8000;
 const HOUR = 3_600_000;
 
 /** No dia do jogo vale a pena perguntar sempre. Num jogo antigo, só ao voltar para a página. */
-const isOn = (game: PublicGame) => {
-  const since = Date.now() - new Date(game.startsAt).getTime();
+export const isOn = ({ startsAt }: { startsAt: string }) => {
+  const since = Date.now() - new Date(startsAt).getTime();
   return since > -3 * HOUR && since < 12 * HOUR;
 };
 

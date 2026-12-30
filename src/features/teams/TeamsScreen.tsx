@@ -10,6 +10,8 @@ import { ActionBar, Button, Confirm } from "../../ui/controls";
 import { ChevronDownIcon } from "../../ui/icons";
 import { BackLink } from "../../ui/Screen";
 import { useGame } from "../games/GameLayout";
+import { History } from "../history/History";
+import { MarkerLinks } from "../marker/MarkerLinks";
 import { Matches } from "../matches/Matches";
 import { useMatches } from "../matches/useMatches";
 import { Shirts } from "./Shirts";
@@ -124,6 +126,9 @@ function Teams({ result }: { result: DrawResult }) {
         game={game}
         actions={matches}
       />
+
+      <MarkerLinks onChange={matches.refresh} />
+      {matches.events.length > 0 && <History events={matches.events} />}
 
       <Shirts teams={teams} onChange={state.setShirts} />
 

@@ -8,6 +8,7 @@ test("analytics não recebe ids, slug público nem parâmetros", () => {
     "/entrar?erro=1": "/entrar",
     "/grupos/novo": "/grupos/novo",
     "/j/V1StGXR8_Z5jdHi6#x": "/j/:slug",
+    "/j/marcar/V1StGXR8_Z5jdHi6B-myT": "/j/marcar/:token",
     "/g/abc/jogadores": "/g/:groupId/jogadores",
     "/g/abc/jogadores/novo": "/g/:groupId/jogadores/novo",
     "/g/abc/jogadores/p1": "/g/:groupId/jogadores/:playerId",

@@ -1,5 +1,6 @@
 const PRIVATE_SEGMENTS: [RegExp, string][] = [
-  [/^\/j\/[^/]+/, "/j/:slug"],
+  [/^\/j\/marcar\/[^/]+/, "/j/marcar/:token"],
+  [/^\/j\/(?!marcar\/)[^/]+/, "/j/:slug"],
   [/^\/g\/[^/]+/, "/g/:groupId"],
   [/\/jogadores\/(?!novo(?:\/|$))[^/]+/, "/jogadores/:playerId"],
   [/\/jogos\/(?!novo(?:\/|$))[^/]+/, "/jogos/:gameId"],

@@ -7,6 +7,7 @@ import { groupMembers, groups, sports } from "./db/schema.js";
 import { fail, uuidParam } from "./http.js";
 import { gameRoutes } from "./routes/games.js";
 import { groupRoutes, userRoutes } from "./routes/groups.js";
+import { markerAdminRoutes, markerRoutes } from "./routes/markers.js";
 import { matchRoutes } from "./routes/matches.js";
 import { playerRoutes } from "./routes/players.js";
 import { publicRoutes } from "./routes/public.js";
@@ -55,6 +56,8 @@ export function createApp(deps: Deps) {
     c.json({ passwordReset: auth.options.emailAndPassword.sendResetPassword !== undefined }),
   );
   app.route("/public", publicRoutes(deps));
+  // Sem conta: cada pedido é validado pelo token do link
+  app.route("/marker", markerRoutes(deps));
 
   // Daqui para baixo, tudo exige login
   app.use("*", requireUser);
@@ -64,6 +67,7 @@ export function createApp(deps: Deps) {
   app.use("/groups/:groupId/*", requireGroupAdmin);
   app.route("/groups/:groupId/players", playerRoutes(deps));
   app.route("/groups/:groupId/games/:gameId/matches", matchRoutes(deps));
+  app.route("/groups/:groupId/games/:gameId/markers", markerAdminRoutes(deps));
   app.route("/groups/:groupId/games", gameRoutes(deps));
   app.route("/groups/:groupId", groupRoutes(deps));
 

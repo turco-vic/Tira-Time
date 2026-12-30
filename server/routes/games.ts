@@ -10,12 +10,12 @@ import { findMapUrl } from "../../src/domain/maps.js";
 import { MATCH_RULES } from "../../src/domain/matches.js";
 import { averageRatings } from "../../src/domain/overall.js";
 import { SHIRTS } from "../../src/domain/shirts.js";
-import { isValidResult, refreshRotating } from "../../src/domain/swap.js";
-import { ROTATING_MODES, type Formation, type RatedPlayer, type RotatingMode, type SportConfig } from "../../src/domain/types.js";
+import { isValidResult, refreshRotating, reserveTeam } from "../../src/domain/swap.js";
+import { ROTATING_MODES, type DrawResult, type Formation, type RatedPlayer, type RotatingMode, type SportConfig } from "../../src/domain/types.js";
 import type { CurrentGroup, Deps, GroupEnv } from "../context.js";
 import { gameMatches, gamePlayers, games, players, playerSportProfiles } from "../db/schema.js";
 import { fail, readBody, uuidParam } from "../http.js";
-import { loadMatches } from "./matches.js";
+import { loadMatches, logEvent } from "../matchStore.js";
 import { playerColumns, selectPlayers } from "./players.js";
 
 const MIN_PER_TEAM = 2;
@@ -152,6 +152,7 @@ export function gameRoutes({ db, atomic }: Deps) {
       await atomic([
         db.insert(games).values({ id, groupId: group.id, publicSlug: nanoid(16), formation, ...values }),
         ...attendance(id, playerIds),
+        logEvent(db, id, c.var.user.name, "criou a pelada"),
       ]);
       return c.json(await loadGame(group, id), 201);
     })
@@ -183,6 +184,15 @@ export function gameRoutes({ db, atomic }: Deps) {
         !keepsFormation ||
         (values.teamCount ?? current.teamCount) !== current.teamCount;
       if (outdated && current.drawResult && !discardDraw) throw fail(409, "Isso apaga o sorteio atual");
+      const has = (...keys: (keyof typeof values)[]) =>
+        keys.some((k) => values[k] !== undefined && String(values[k]) !== String(current[k]));
+      const changes = [
+        ...(has("startsAt", "location", "mapUrl") ? ["os dados"] : []),
+        ...(playersChanged ? ["a presença"] : []),
+        ...(!keepsFormation || has("teamCount", "drawMode") ? ["a configuração"] : []),
+        ...(has("matchMinutes", "matchRule") ? ["a duração ou a regra dos jogos"] : []),
+      ];
+      const lost = outdated && current.drawResult ? (current.matches.length ? " e apagou os times e os jogos" : " e apagou os times") : "";
       await atomic([
         db
           .update(games)
@@ -192,6 +202,7 @@ export function gameRoutes({ db, atomic }: Deps) {
         ...(playersChanged
           ? [db.delete(gamePlayers).where(eq(gamePlayers.gameId, current.id)), ...attendance(current.id, playerIds)]
           : []),
+        ...(changes.length ? [logEvent(db, current.id, c.var.user.name, `mudou ${changes.join(", ")}${lost}`, current.matches.length > 0 && outdated)] : []),
       ]);
       return c.json(await loadGame(group, current.id));
     })
@@ -221,7 +232,12 @@ export function gameRoutes({ db, atomic }: Deps) {
       });
       // As camisetas são dos times, não de quem caiu neles.
       const drawResult = { ...drawn, teams: drawn.teams.map((t, i) => ({ ...t, ...shirtOf(game.drawResult?.teams[i]?.shirt) })) };
-      await atomic([db.update(games).set({ drawResult }).where(inGroup(group, game.id)), clearMatches(game.id)]);
+      const again = game.drawResult ? "sorteou os times de novo" : "sorteou os times";
+      await atomic([
+        db.update(games).set({ drawResult }).where(inGroup(group, game.id)),
+        clearMatches(game.id),
+        logEvent(db, game.id, c.var.user.name, game.matches.length ? `${again} e apagou os jogos` : again, game.matches.length > 0),
+      ]);
       return c.json({ ...game, drawResult, matches: [] });
     })
     .put("/:gameId/result", async (c) => {
@@ -253,7 +269,17 @@ export function gameRoutes({ db, atomic }: Deps) {
         rotatingMode: game.rotatingMode,
         players: new Map(game.players.map((p) => [p.id, p])),
       });
-      await db.update(games).set({ drawResult }).where(inGroup(group, game.id));
+      const lineups = (r: DrawResult) =>
+        JSON.stringify([formation.slots.map((s) => r.teams.map((t) => t.lineup[s.id] ?? null)), [...r.reserves].sort(), r.fixed ?? [], r.reserves.map((id) => reserveTeam(r, id))]);
+      const shirts = (r: { teams: { shirt?: string | null }[] }) => r.teams.map((t) => t.shirt ?? "").join();
+      const changes = [
+        ...(lineups(saved) !== lineups(edited) ? ["os times"] : []),
+        ...(shirts(saved) !== shirts(edited) ? ["as camisetas"] : []),
+      ];
+      await atomic([
+        db.update(games).set({ drawResult }).where(inGroup(group, game.id)),
+        ...(changes.length ? [logEvent(db, game.id, c.var.user.name, `mudou ${changes.join(" e ")}`)] : []),
+      ]);
       return c.json({ ...game, drawResult });
     });
 }

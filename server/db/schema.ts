@@ -164,6 +164,8 @@ export const gameMatches = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }),
     /** Nulo: na fila ou em andamento. */
     finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** Sobe a cada mudança: quem salva por cima de algo que não viu é recusado. */
+    version: integer("version").notNull().default(0),
     createdAt,
   },
   (t) => [
@@ -186,4 +188,37 @@ export const goals = pgTable(
     createdAt,
   },
   (t) => [index("goals_match_idx").on(t.matchId), index("goals_player_idx").on(t.playerId)],
+);
+
+/** Um link de marcador por pessoa. Vence às 23:59 do dia seguinte à pelada, conta feita na leitura. */
+export const gameMarkers = pgTable(
+  "game_markers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+    /** nanoid de 32 caracteres. Quem tem o link marca os jogos desta pelada. */
+    token: text("token").notNull().unique(),
+    /** O nome que a pessoa digitou ao abrir. */
+    name: text("name"),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt,
+  },
+  (t) => [index("game_markers_game_idx").on(t.gameId)],
+);
+
+/** Histórico. O texto é gravado pronto: continua igual mesmo se o jogo for excluído ou o jogador mudar de nome. */
+export const gameEvents = pgTable(
+  "game_events",
+  {
+    /** Nas ações de marcador vem do aparelho: repetir um envio não registra duas vezes. */
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+    markerId: uuid("marker_id").references(() => gameMarkers.id, { onDelete: "set null" }),
+    actor: text("actor").notNull(),
+    what: text("what").notNull(),
+    /** Falso: só os admins veem. */
+    isPublic: boolean("is_public").notNull(),
+    createdAt,
+  },
+  (t) => [index("game_events_game_idx").on(t.gameId, t.createdAt)],
 );

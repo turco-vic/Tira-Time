@@ -205,7 +205,7 @@ test("jogo: cria, sorteia, troca e mostra no link público sem notas", async () 
 
   const page = await api.anonymous("GET", publicUrl);
   assert.equal(page.status, 200);
-  assert.deepEqual(Object.keys(page.body).sort(), ["field", "fixed", "groupName", "location", "matchMinutes", "matches", "reserveTeams", "reserves", "scorers", "startsAt", "teams"]);
+  assert.deepEqual(Object.keys(page.body).sort(), ["events", "field", "fixed", "groupName", "location", "matchMinutes", "matches", "reserveTeams", "reserves", "scorers", "startsAt", "teams"]);
   assert.deepEqual(Object.keys(page.body.teams[0].slots[0]).sort(), ["label", "player", "rotating", "x", "y"]);
   assert.doesNotMatch(page.text, /rating|overall|weight|email|ana@/i);
   for (const id of ids) assert.ok(!page.text.includes(id));
@@ -341,14 +341,14 @@ test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra
   assert.equal((await put(first)).status, 409, "sem sorteio não há times");
   await ana("POST", `${url}/draw`);
 
-  assert.equal((await put(first)).status, 204);
+  assert.equal((await put(first)).status, 200);
   const goals = [2, 0, 1].map((i) => ({ team: 0, playerId: ids[i], ownGoal: false }));
   const played = { scoreA: 4, scoreB: 1, finished: true, goals: [...goals, { team: 1, playerId: null, ownGoal: true }] };
-  for (let i = 0; i < 2; i++) assert.equal((await put(first, played)).status, 204);
-  assert.equal((await put(second)).status, 204);
+  for (let i = 0; i < 2; i++) assert.equal((await put(first, played)).status, 200);
+  assert.equal((await put(second)).status, 200);
   const { matches, players } = (await ana("GET", url)).body;
   const nameOf = (id: string) => players.find((p: { id: string }) => p.id === id).name;
-  assert.deepEqual(matches, [{ id: first, ...matchBody(played) }, { id: second, ...matchBody() }]);
+  assert.deepEqual(matches, [{ id: first, ...matchBody(played), version: 1 }, { id: second, ...matchBody(), version: 0 }]);
 
   for (const bad of [
     { teamB: 0 }, { teamB: 2 }, { teamA: -1 }, { scoreA: -1 }, { scoreA: 100 }, { finished: undefined },
@@ -412,7 +412,7 @@ test("partidas: a fila guarda a ordem, começa quando mandam e aparece no link p
   const queue = [randomUUID(), randomUUID(), randomUUID()];
   const put = (id: string, change?: object) => ana("PUT", `${url}/matches/${id}`, matchBody(change));
   const list = async () => (await ana("GET", url)).body.matches as { id: string; startedAt: string | null }[];
-  for (const id of queue) assert.equal((await put(id, { startedAt: null })).status, 204);
+  for (const id of queue) assert.equal((await put(id, { startedAt: null })).status, 200);
   assert.deepEqual((await list()).map((x) => [x.id, x.startedAt]), queue.map((id) => [id, null]));
 
   await put(queue[1]!);

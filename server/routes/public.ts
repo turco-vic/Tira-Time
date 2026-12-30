@@ -8,7 +8,7 @@ import { reserveTeam } from "../../src/domain/swap.js";
 import type { Deps } from "../context.js";
 import { gamePlayers, games, groups, players, sports } from "../db/schema.js";
 import { fail } from "../http.js";
-import { loadMatches } from "./matches.js";
+import { loadEvents, loadMatches } from "../matchStore.js";
 
 /** Sem login. A resposta é montada campo a campo: notas, overalls e pesos nunca saem daqui. */
 export function publicRoutes({ db }: Deps) {
@@ -32,13 +32,14 @@ export function publicRoutes({ db }: Deps) {
     const field = game?.config.fieldTypes.find((f) => f.id === game.fieldTypeId);
     if (!game?.result || !field) throw fail(404, "Pelada não encontrada");
 
-    const [rows, stored] = await Promise.all([
+    const [rows, stored, events] = await Promise.all([
       db
         .select({ id: players.id, name: players.name, nickname: players.nickname })
         .from(gamePlayers)
         .innerJoin(players, eq(players.id, gamePlayers.playerId))
         .where(eq(gamePlayers.gameId, game.id)),
       loadMatches(db, game.id),
+      loadEvents(db, game.id, true),
     ]);
     const { formation, result } = game;
     const matches = inOrder(stored);
@@ -78,6 +79,7 @@ export function publicRoutes({ db }: Deps) {
         goals: goals.map(({ team, playerId, ownGoal }) => ({ team, player: playerId && shown(playerId), ownGoal })),
       })),
       scorers: summarize(result.teams.length, matches).scorers.map(({ playerId, goals }) => ({ name: shown(playerId), goals })),
+      events,
     });
   });
 }

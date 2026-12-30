@@ -15,6 +15,7 @@ import { GameLayout } from "./features/games/GameLayout";
 import { GamesScreen } from "./features/games/GamesScreen";
 import { GroupScreen } from "./features/groups/GroupScreen";
 import { NewGroupScreen } from "./features/groups/NewGroupScreen";
+import { MarkerScreen } from "./features/marker/MarkerScreen";
 import { EditPlayer, NewPlayer, NewPlayerForGame } from "./features/players/PlayerForm";
 import { PlayersScreen } from "./features/players/PlayersScreen";
 import { PublicScreen } from "./features/public/PublicScreen";
@@ -35,6 +36,8 @@ createRoot(document.getElementById("root")!).render(
         <Route path="/esqueci-senha" element={<ForgotPasswordScreen />} />
         <Route path="/nova-senha" element={<NewPasswordScreen />} />
         <Route path="/j/:slug" element={<PublicScreen />} />
+        {/* Debaixo de /j para um app já instalado buscar a página na rede, e não na cópia antiga. */}
+        <Route path="/j/marcar/:token" element={<MarkerScreen />} />
         <Route element={<RequireUser />}>
           <Route path="/" element={<Home />} />
           <Route path="/grupos/novo" element={<NewGroupScreen />} />

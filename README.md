@@ -25,6 +25,8 @@ O Tira Time usa as notas e as posições dos jogadores para montar times de for�
 - Três visualizações dos times: campo, lista e empilhados
 - Link público da pelada, sem notas nem overalls: times, placar ao vivo com os autores dos gols, jogos do dia, classificação e artilheiros
 - Jogos da pelada com placar, tempo e autores dos gols. O próximo é sugerido (quem perde sai ou rodízio fixo) ou vem de uma fila, montada jogo a jogo ou por rodadas de todos contra todos. Goleiros fixos no campo se revezam entre os times
+- Link de marcador, um por pessoa: sem conta, começa e encerra jogos, marca e desfaz gols. Vence às 23:59 do dia seguinte à pelada e pode ser desativado
+- Histórico com hora, nome e o que cada um fez, na pelada e no link público
 - Imagem dos times para WhatsApp e stories, em campo ou lista, clara ou escura, com os overalls escondidos por padrão. O link público vai na legenda ou em um envio à parte
 - Texto pronto para o WhatsApp, com local, mapa (link colado ou gerado pelo nome), times e link do placar, mostrado antes de enviar. A lista dos times é opcional
 - Instalável no celular como app (PWA)

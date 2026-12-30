@@ -20,6 +20,8 @@ export type Match = {
   finished: boolean;
   /** Só os gols com autor. Podem ser menos que o placar. */
   goals: Goal[];
+  /** A versão salva no servidor. Sem ela, o jogo ainda não foi salvo. */
+  version?: number;
 };
 
 export const MAX_SCORE = 99;

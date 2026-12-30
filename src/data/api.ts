@@ -1,31 +1,44 @@
 import {
   DrawWouldBeLost,
+  LinkClosed,
   NotFound,
   NotSignedIn,
   Refused,
   RepositoryError,
   type GameRepository,
   type GroupRepository,
+  type MarkerRepository,
   type PlayerRepository,
   type SessionRepository,
 } from "./repositories";
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
+/** No campo o sinal some no meio do envio: desistir cedo deixa tentar de novo. Só para o que pode repetir sem contar duas vezes. */
+const MARKER_TIMEOUT = 12_000;
+
+async function send(method: string, path: string, body?: unknown, token?: string): Promise<Response> {
+  const abort = new AbortController();
+  const timer = token ? setTimeout(() => abort.abort(), MARKER_TIMEOUT) : undefined;
   try {
     return await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      signal: abort.signal,
+      headers: {
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
       // Trocar de tela ou recarregar não cancela o que está sendo salvo.
       keepalive: method !== "GET",
     });
   } catch {
     throw new RepositoryError("Sem conexão. Tente de novo.");
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await send(method, path, body);
+async function request<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+  const response = await send(method, path, body, token);
   if (response.ok) return response.status === 204 ? (undefined as T) : response.json();
   if (response.status === 401) throw new NotSignedIn("Entre de novo para continuar.");
   if (response.status === 404) throw new NotFound("Não encontrado.");
@@ -33,6 +46,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (response.status === 400 && String(error).startsWith("Dados inválidos")) {
     throw new Refused("O app não aceitou esses dados. Feche, abra de novo e tente outra vez.");
   }
+  if (response.status === 403 && token) throw new LinkClosed(String(error));
   if (response.status < 500 && typeof error === "string") throw new Refused(error);
   throw new RepositoryError("Algo deu errado. Tente de novo.");
 }
@@ -105,8 +119,19 @@ export const games: GameRepository = {
   },
   remove: (groupId, id) => request("DELETE", `${gamesPath(groupId)}/${id}`),
   draw: (groupId, id, discardMatches = false) => request("POST", `${gamesPath(groupId)}/${id}/draw${discardMatches ? "?discardMatches=true" : ""}`),
-  saveMatch: (groupId, id, { id: matchId, ...match }) => request("PUT", `${gamesPath(groupId)}/${id}/matches/${matchId}`, match),
+  saveMatch: (groupId, id, { id: matchId, version, ...match }) =>
+    request("PUT", `${gamesPath(groupId)}/${id}/matches/${matchId}`, { ...match, base: version }),
+  live: (groupId, id) => request("GET", `${gamesPath(groupId)}/${id}/matches`),
   removeMatch: (groupId, id, matchId) => request("DELETE", `${gamesPath(groupId)}/${id}/matches/${matchId}`),
   saveResult: (groupId, id, result) => request("PUT", `${gamesPath(groupId)}/${id}/result`, result),
   public: (slug) => request("GET", `/public/games/${encodeURIComponent(slug)}`),
+};
+
+export const markers: MarkerRepository = {
+  links: (groupId, gameId) => request("GET", `${gamesPath(groupId)}/${gameId}/markers`),
+  invite: (groupId, gameId) => request("POST", `${gamesPath(groupId)}/${gameId}/markers`),
+  revoke: (groupId, gameId, id) => request("DELETE", `${gamesPath(groupId)}/${gameId}/markers/${id}`),
+  game: (token) => request("GET", "/marker/game", undefined, token),
+  rename: (token, name) => request("PUT", "/marker/name", { name }, token),
+  act: (token, by, action) => request("POST", "/marker/actions", { by, action }, token),
 };
