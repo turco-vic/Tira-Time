@@ -13,7 +13,7 @@ import { EyeIcon, EyeOffIcon } from "../../ui/icons";
 import { BackLink, Screen } from "../../ui/Screen";
 import { useGame } from "../games/GameLayout";
 import { outsideTeams } from "../teams/useTeams";
-import { canShareFiles, shareFile } from "./shareFile";
+import { canShareFiles, canShareLink, shareFile, shareLink } from "./shareFile";
 import styles from "./ShareScreen.module.css";
 import { renderTeamsImage, type ImageFormat, type ImageTheme } from "./teamsImage";
 
@@ -31,7 +31,9 @@ function Share({ result }: { result: DrawResult }) {
   const [showOverall, setShowOverall] = useState(false);
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"text" | "link" | null>(null);
+  const url = `${window.location.origin}/j/${game.publicSlug}`;
+  const invite = `${group.name}, ${formatGameDate(game.startsAt)}\nTimes e placar ao vivo: ${url}`;
   const link = `${window.location.host}/j/${game.publicSlug}`;
 
   // A imagem fica pronta antes do toque: o iPhone só abre o menu de compartilhar logo depois dele.
@@ -80,15 +82,21 @@ function Share({ result }: { result: DrawResult }) {
       title: group.name,
       startsAt: game.startsAt,
       location: game.location,
-      url: `${window.location.origin}/j/${game.publicSlug}`,
+      url,
     });
-    if (await copyText(text)) setCopied(true);
+    if (await copyText(text)) setCopied("text");
     else setError("Não foi possível copiar.");
+  }
+
+  async function sendLink() {
+    const outcome = await shareLink(invite);
+    if (outcome === "copied") setCopied("link");
+    if (outcome === "failed") setError("Não foi possível copiar.");
   }
 
   useEffect(() => {
     if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2500);
+    const timer = setTimeout(() => setCopied(null), 2500);
     return () => clearTimeout(timer);
   }, [copied]);
 
@@ -117,14 +125,22 @@ function Share({ result }: { result: DrawResult }) {
           {showOverall ? <EyeIcon /> : <EyeOffIcon />}
         </button>
       </div>
+      <div className={styles.link}>
+        <a href={url} target="_blank" rel="noreferrer">
+          {link}
+        </a>
+        <button type="button" onClick={sendLink}>
+          <span aria-live="polite">{copied === "link" ? "Copiado" : canShareLink() ? "Enviar link" : "Copiar link"}</span>
+        </button>
+      </div>
       <div className={styles.preview} aria-busy={!image}>
         {image && <img src={image.url} alt={`Prévia da imagem com os times, ${showOverall ? "com" : "sem"} overall`} />}
       </div>
       <ActionBar error={error}>
         <Button onClick={copy}>
-          <span aria-live="polite">{copied ? "Copiado" : "Copiar texto"}</span>
+          <span aria-live="polite">{copied === "text" ? "Copiado" : "Copiar texto"}</span>
         </Button>
-        <Button variant="primary" disabled={!image} onClick={() => image && shareFile(image.file)}>
+        <Button variant="primary" disabled={!image} onClick={() => image && shareFile(image.file, invite)}>
           {canShareFiles() ? "Compartilhar" : "Baixar imagem"}
         </Button>
       </ActionBar>
