@@ -20,7 +20,8 @@ const gameBody = (playerIds: string[]) => ({
   startsAt: "2026-12-30T20:00:00-03:00", location: "Arena", fieldTypeId: "quadra", playersPerTeam: 5, teamCount: 2, drawMode: "balanced", playerIds,
 });
 
-const matchBody = (change = {}) => ({ teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, finished: false, goals: [] as object[], ...change });
+const START = "2026-12-30T23:00:00.000Z";
+const matchBody = (change = {}) => ({ teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, finished: false, goals: [] as object[], startedAt: START as string | null, ...change });
 
 async function newGroup(call: Call, count = 11) {
   const group = (await call("POST", "/groups", { name: "Quarta", sportId: "futebol" })).body;
@@ -358,10 +359,10 @@ test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra
 
   const page = await api.anonymous("GET", `/public/games/${created.publicSlug}`);
   assert.deepEqual(page.body.matches, [
-    { teamA: 0, teamB: 1, scoreA: 4, scoreB: 1, finished: true, goals: [
+    { teamA: 0, teamB: 1, scoreA: 4, scoreB: 1, startedAt: START, finished: true, goals: [
       ...[2, 0, 1].map((i) => ({ team: 0, player: nameOf(ids[i]!), ownGoal: false })), { team: 1, player: null, ownGoal: true },
     ] },
-    { teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, finished: false, goals: [] },
+    { teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, startedAt: START, finished: false, goals: [] },
   ]);
   assert.deepEqual(page.body.scorers, [2, 0, 1].map((i) => ({ name: nameOf(ids[i]!), goals: 1 })));
   for (const id of [...ids, first, second]) assert.ok(!page.text.includes(id));
@@ -370,6 +371,32 @@ test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra
   for (const bad of [{ matchMinutes: 0 }, { matchMinutes: 91 }, { matchRule: "x" }]) assert.equal((await ana("PATCH", url, bad)).status, 400);
   for (let i = 0; i < 2; i++) assert.equal((await ana("DELETE", `${url}/matches/${second}`)).status, 204);
   assert.deepEqual((await ana("GET", url)).body.matches.map((m: { id: string }) => m.id), [first]);
+});
+
+test("partidas: a fila guarda a ordem, começa quando mandam e aparece no link público", async () => {
+  const { path, ids } = await newGroup(ana);
+  const created = (await ana("POST", `${path}/games`, gameBody(ids))).body;
+  const url = `${path}/games/${created.id}`;
+  await ana("POST", `${url}/draw`);
+  const queue = [randomUUID(), randomUUID(), randomUUID()];
+  const put = (id: string, change?: object) => ana("PUT", `${url}/matches/${id}`, matchBody(change));
+  const list = async () => (await ana("GET", url)).body.matches as { id: string; startedAt: string | null }[];
+  for (const id of queue) assert.equal((await put(id, { startedAt: null })).status, 204);
+  assert.deepEqual((await list()).map((x) => [x.id, x.startedAt]), queue.map((id) => [id, null]));
+
+  await put(queue[1]!);
+  const page = (await api.anonymous("GET", `/public/games/${created.publicSlug}`)).body;
+  assert.deepEqual(page.matches.map((x: { startedAt: string | null }) => x.startedAt), [START, null, null], "a que começou vem primeiro");
+
+  // App antigo, que não manda startedAt: mantém o que está salvo, e partida nova já nasce começada.
+  await put(queue[1]!, { startedAt: undefined, scoreA: 1 });
+  const fresh = randomUUID();
+  await put(fresh, { startedAt: undefined });
+  await put(queue[2]!, { startedAt: null, finished: true });
+  const saved = new Map((await list()).map((x) => [x.id, x.startedAt]));
+  assert.equal(saved.get(queue[1]!), START);
+  assert.ok(saved.get(fresh) && saved.get(queue[2]!), "encerrada sempre tem hora de início");
+  assert.equal((await put(fresh, { startedAt: "ontem" })).status, 400);
 });
 
 test("partidas: outro jogo não alcança, e sortear de novo só apaga com confirmação", async () => {

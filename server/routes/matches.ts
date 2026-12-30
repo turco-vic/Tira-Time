@@ -18,8 +18,9 @@ export async function loadMatches(db: Db, gameId: string): Promise<Match[]> {
       .where(eq(gameMatches.gameId, gameId))
       .orderBy(asc(goals.createdAt), asc(goals.id)),
   ]);
-  return matches.map(({ id, teamA, teamB, scoreA, scoreB, finishedAt }) => ({
+  return matches.map(({ id, teamA, teamB, scoreA, scoreB, startedAt, finishedAt }) => ({
     id, teamA, teamB, scoreA, scoreB,
+    startedAt: startedAt?.toISOString() ?? null,
     finished: finishedAt !== null,
     goals: scored.filter((g) => g.matchId === id).map(({ team, playerId, ownGoal }) => ({ team, playerId, ownGoal })),
   }));
@@ -33,6 +34,8 @@ const matchBody = z
     teamB: team,
     scoreA: score,
     scoreB: score,
+    /** Nulo: fica na fila. */
+    startedAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)).nullable().optional(),
     finished: z.boolean(),
     goals: z.array(z.strictObject({ team, playerId: z.guid().nullable(), ownGoal: z.boolean() })).max(2 * MAX_SCORE),
   })
@@ -46,10 +49,10 @@ export function matchRoutes({ db, atomic }: Deps) {
     .put("/:matchId", async (c) => {
       const id = uuidParam(c, "matchId");
       const gameId = uuidParam(c, "gameId");
-      const { goals: scored, finished, ...values } = await readBody(c, matchBody);
+      const { goals: scored, finished, startedAt, ...values } = await readBody(c, matchBody);
       const [[game], [current], present] = await Promise.all([
         db.select({ result: games.drawResult }).from(games).where(and(eq(games.id, gameId), eq(games.groupId, c.var.group.id))),
-        db.select({ gameId: gameMatches.gameId, finishedAt: gameMatches.finishedAt }).from(gameMatches).where(eq(gameMatches.id, id)),
+        db.select({ gameId: gameMatches.gameId, startedAt: gameMatches.startedAt, finishedAt: gameMatches.finishedAt }).from(gameMatches).where(eq(gameMatches.id, id)),
         db.select({ id: gamePlayers.playerId }).from(gamePlayers).where(eq(gamePlayers.gameId, gameId)),
       ]);
       if (!game || (current && current.gameId !== gameId)) throw fail(404, "Partida não encontrada");
@@ -60,7 +63,12 @@ export function matchRoutes({ db, atomic }: Deps) {
       if (scored.some((g) => g.playerId && !known.has(g.playerId))) throw fail(400, "Jogador inexistente neste jogo");
 
       const now = Date.now();
-      const row = { ...values, finishedAt: finished ? (current?.finishedAt ?? new Date(now)) : null };
+      const row = {
+        ...values,
+        // Um app aberto antes da atualização não conhece a fila: para ele, partida criada é partida começada.
+        startedAt: startedAt ?? (startedAt === null && !finished ? null : (current?.startedAt ?? new Date(now))),
+        finishedAt: finished ? (current?.finishedAt ?? new Date(now)) : null,
+      };
       await atomic([
         db
           .insert(gameMatches)

@@ -15,6 +15,8 @@ export type Match = {
   teamB: number;
   scoreA: number;
   scoreB: number;
+  /** Instante em ISO. Nulo: ainda na fila. */
+  startedAt: string | null;
   finished: boolean;
   /** Só os gols com autor. Podem ser menos que o placar. */
   goals: Goal[];
@@ -37,6 +39,36 @@ function streak(played: Result[], team: number) {
   return count;
 }
 
+/** Primeiro as que já começaram, pela hora; depois a fila, na ordem em que foi montada. */
+export const inOrder = <T extends Pick<Match, "startedAt">>(matches: T[]): T[] => [
+  ...matches.filter((m) => m.startedAt).sort((a, b) => Date.parse(a.startedAt!) - Date.parse(b.startedAt!)),
+  ...matches.filter((m) => !m.startedAt),
+];
+
+export const isRunning = (m: Pick<Match, "startedAt" | "finished">) => !m.finished && m.startedAt !== null;
+export const isWaiting = (m: Pick<Match, "startedAt" | "finished">) => !m.finished && m.startedAt === null;
+
+const allPairs = (teamCount: number) =>
+  Array.from({ length: teamCount }, (_, a) => Array.from({ length: teamCount - a - 1 }, (_, i): [number, number] => [a, a + 1 + i])).flat();
+
+/** Todos contra todos, uma vez cada, começando por quem está parado há mais tempo. */
+export function fullRound(teamCount: number, played: Result[]): [number, number][] {
+  const left = allPairs(teamCount);
+  const before = [...played];
+  const round: [number, number][] = [];
+  while (left.length) {
+    const rest = ([a, b]: [number, number]) => {
+      const last = [lastPlayed(before, a), lastPlayed(before, b)] as const;
+      return [Math.max(...last), last[0] + last[1]];
+    };
+    const next = left.reduce((best, pair) => (compare(rest(pair), rest(best)) < 0 ? pair : best));
+    left.splice(left.indexOf(next), 1);
+    round.push(next);
+    before.push({ teamA: next[0], teamB: next[1], scoreA: 0, scoreB: 0 });
+  }
+  return round;
+}
+
 /** Ordena por uma lista de critérios, do mais para o menos importante. */
 const compare = (a: number[], b: number[]) => {
   for (const [i, value] of a.entries()) if (value !== b[i]) return value - b[i]!;
@@ -51,7 +83,7 @@ export function nextMatch(teamCount: number, rule: MatchRule, played: Result[]):
 
   if (rule === "rotation") {
     // O confronto que menos aconteceu; entre iguais, o de quem está parado há mais tempo.
-    const pairs = teams.flatMap((a) => teams.slice(a + 1).map((b): [number, number] => [a, b]));
+    const pairs = allPairs(teamCount);
     const order = ([a, b]: [number, number]) => {
       const rest = [lastPlayed(played, a), lastPlayed(played, b)] as const;
       return [played.filter((m) => has(m, a) && has(m, b)).length, Math.max(...rest), rest[0] + rest[1]];

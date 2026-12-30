@@ -47,7 +47,8 @@ export function useMatches(groupId: string, game: GameDetails, setGame: (game: G
             break;
           }
         }
-        if (!pending.current.has(key)) pending.current.set(key, task);
+        // Volta para o começo: os jogos da fila são criados na ordem em que foram montados.
+        if (!pending.current.has(key)) pending.current = new Map([[key, task], ...pending.current]);
         if (!(e instanceof NotSignedIn)) timer.current = window.setTimeout(drain, RETRY);
         break;
       }

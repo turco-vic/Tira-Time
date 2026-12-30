@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextMatch, summarize, withScore, type Match, type MatchRule } from "../src/domain/matches.js";
+import { fullRound, inOrder, nextMatch, summarize, withScore, type Match, type MatchRule } from "../src/domain/matches.js";
 
 const m = (teamA: number, teamB: number, scoreA: number, scoreB: number, extra: Partial<Match> = {}): Match => ({
-  id: `${teamA}${teamB}${scoreA}${scoreB}`, teamA, teamB, scoreA, scoreB, finished: true, goals: [], ...extra,
+  id: `${teamA}${teamB}${scoreA}${scoreB}`, teamA, teamB, scoreA, scoreB, startedAt: "2026-12-30T23:00:00.000Z", finished: true, goals: [], ...extra,
 });
 const teams = (count: number, rule: MatchRule, played: Match[]) => nextMatch(count, rule, played).teams;
 
@@ -38,6 +38,25 @@ test("rodízio fixo: todos os confrontos se repetem por igual, sem olhar o placa
     assert.ok(games.every((g) => g === 2 * (count - 1)));
     if (count === 3) assert.deepEqual(played.slice(0, 3).map((p) => [p.teamA, p.teamB]), [[0, 1], [0, 2], [1, 2]]);
   }
+});
+
+test("rodada: todos contra todos uma vez, sem depender do que já foi jogado", () => {
+  assert.deepEqual(fullRound(2, []), [[0, 1]]);
+  assert.deepEqual(fullRound(3, []), [[0, 1], [0, 2], [1, 2]]);
+  assert.deepEqual(fullRound(3, [m(0, 1, 1, 0)])[0]!.includes(2), true, "quem ficou de fora entra primeiro");
+  for (const count of [3, 4, 5, 8]) {
+    const round = fullRound(count, [m(0, 1, 1, 0), m(0, 1, 2, 0)]);
+    assert.equal(round.length, (count * (count - 1)) / 2);
+    assert.equal(new Set(round.map(String)).size, round.length);
+  }
+  const four = fullRound(4, []);
+  assert.deepEqual([four[0], four[1]], [[0, 1], [2, 3]], "com 4 times, ninguém joga duas seguidas no começo");
+});
+
+test("ordem dos jogos: os que começaram pela hora, depois a fila", () => {
+  const at = (id: string, startedAt: string | null) => ({ id, startedAt });
+  const list = [at("a", null), at("b", "2026-12-30T23:20:00.000Z"), at("c", null), at("d", "2026-12-30T23:00:00.000Z")];
+  assert.deepEqual(inOrder(list).map((x) => x.id), ["d", "b", "a", "c"]);
 });
 
 test("diminuir o placar tira o último autor que não cabe, só daquele time", () => {

@@ -74,6 +74,42 @@
   font: 400 14px var(--body);
 }
 
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+}
+
+.waiting > span {
+  flex: 1;
+}
+
+.waiting small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.waiting > span small:first-child {
+  margin-right: 8px;
+}
+
+.waiting button {
+  flex: none;
+}
+
+.remove {
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+  font-size: 20px;
+}
+
+.add {
+  display: flex;
+  gap: 8px;
+}
+
 .editor {
   padding-bottom: 4px;
 }

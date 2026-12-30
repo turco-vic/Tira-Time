@@ -67,6 +67,10 @@
   display: inline;
 }
 
+.history p {
+  line-height: 32px;
+}
+
 .number {
   width: 16px;
   color: var(--muted);

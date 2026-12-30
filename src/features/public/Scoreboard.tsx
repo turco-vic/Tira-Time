@@ -1,5 +1,6 @@
 import type { PublicGame } from "../../data/repositories";
-import { standings } from "../../domain/matches";
+import { isRunning, isWaiting, standings } from "../../domain/matches";
+import { Clock } from "../matches/Clock";
 import { MatchScore } from "../matches/MatchScore";
 import { Summary } from "../matches/Summary";
 import styles from "./Scoreboard.module.css";
@@ -19,7 +20,8 @@ function authors(match: PublicMatch, team: number) {
 
 export function Scoreboard({ game }: { game: PublicGame }) {
   const names = game.teams.map((t) => t.name);
-  const running = game.matches.filter((m) => !m.finished);
+  const running = game.matches.filter(isRunning);
+  const waiting = game.matches.filter(isWaiting);
   const finished = game.matches.filter((m) => m.finished);
 
   return (
@@ -27,7 +29,7 @@ export function Scoreboard({ game }: { game: PublicGame }) {
       {running.map((m, i) => (
         <section key={i} className={styles.live} aria-label="Partida em andamento">
           <p>
-            <b>Ao vivo</b> partida de {game.matchMinutes} min
+            <b>Ao vivo</b> <Clock startedAt={m.startedAt!} minutes={game.matchMinutes} />
           </p>
           <div className={styles.sides} aria-live="polite">
             {([[m.teamA, m.scoreA], [m.teamB, m.scoreB]] as const).map(([team, score]) => (
@@ -40,6 +42,21 @@ export function Scoreboard({ game }: { game: PublicGame }) {
           </div>
         </section>
       ))}
+      {waiting.length > 0 && (
+        <section>
+          <h2>Próximos jogos</h2>
+          <ol className={styles.history}>
+            {waiting.map((m, i) => (
+              <li key={i}>
+                <span className={styles.number}>{finished.length + running.length + i + 1}</span>
+                <p>
+                  {names[m.teamA]} x {names[m.teamB]}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {finished.length > 0 && (
         <section>
           <h2>Jogos do dia</h2>

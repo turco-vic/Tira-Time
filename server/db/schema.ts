@@ -158,7 +158,9 @@ export const gameMatches = pgTable(
     teamB: integer("team_b").notNull(),
     scoreA: integer("score_a").notNull().default(0),
     scoreB: integer("score_b").notNull().default(0),
-    /** Nulo: em andamento. */
+    /** Nulo: ainda na fila. */
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    /** Nulo: na fila ou em andamento. */
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     createdAt,
   },

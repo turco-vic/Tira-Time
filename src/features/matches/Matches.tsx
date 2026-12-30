@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { GameDetails } from "../../data/repositories";
-import { MAX_SCORE, nextMatch, summarize, withScore, type Match } from "../../domain/matches";
+import { fullRound, inOrder, isRunning, isWaiting, MAX_SCORE, nextMatch, summarize, withScore, type Match, type MatchRule } from "../../domain/matches";
 import type { TeamView } from "../../domain/overall";
 import { Button, Confirm, Section, Segmented, Stepper } from "../../ui/controls";
 import { ChevronDownIcon } from "../../ui/icons";
 import styles from "./Matches.module.css";
+import { Clock } from "./Clock";
 import { MatchScore } from "./MatchScore";
 import { Summary } from "./Summary";
 import type { MatchActions } from "./useMatches";
@@ -20,11 +21,13 @@ type Props = {
 };
 
 export function Matches({ teams, others, names, game, actions }: Props) {
-  const { matches, matchMinutes, matchRule } = game;
+  const { matchMinutes, matchRule } = game;
+  const matches = inOrder(game.matches);
   const [openId, setOpenId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const teamNames = teams.map((t) => t.name);
-  const running = matches.filter((m) => !m.finished);
+  const playing = matches.some(isRunning);
+  const nextId = matches.find(isWaiting)?.id;
   const summary = summarize(teams.length, matches);
 
   const editor = (match: Match) => (
@@ -49,7 +52,7 @@ export function Matches({ teams, others, names, game, actions }: Props) {
       )}
 
       {matches.length > 0 && (
-        <ol className={styles.list}>
+        <ol className={styles.list} aria-label="Jogos">
           {matches.map((m, i) =>
             m.finished ? (
               <li key={m.id}>
@@ -59,10 +62,29 @@ export function Matches({ teams, others, names, game, actions }: Props) {
                 </button>
                 {openId === m.id && editor(m)}
               </li>
+            ) : isWaiting(m) ? (
+              <li key={m.id} className={styles.waiting}>
+                <span>
+                  <small>{i + 1}</small> {teamNames[m.teamA]} <small>x</small> {teamNames[m.teamB]}
+                </span>
+                {!playing && (
+                  <Button variant={m.id === nextId ? "primary" : "outline"} onClick={() => actions.save({ ...m, startedAt: new Date().toISOString() })}>
+                    Começar
+                  </Button>
+                )}
+                <button
+                  type="button"
+                  className={styles.remove}
+                  aria-label={`Tirar da fila: ${teamNames[m.teamA]} x ${teamNames[m.teamB]}`}
+                  onClick={() => actions.remove(m.id)}
+                >
+                  ×
+                </button>
+              </li>
             ) : (
               <li key={m.id} className={styles.running}>
                 <h3>
-                  Partida {i + 1} <span>{matchMinutes} min</span>
+                  Partida {i + 1} <Clock startedAt={m.startedAt!} minutes={matchMinutes} />
                 </h3>
                 {editor(m)}
                 <div className={styles.action}>
@@ -74,9 +96,15 @@ export function Matches({ teams, others, names, game, actions }: Props) {
         </ol>
       )}
 
-      {running.length === 0 && (
+      {(teams.length > 2 || !playing) && (
         // A chave refaz a sugestão a cada partida, regra ou placar corrigido.
-        <NewMatch key={JSON.stringify([matchRule, matches.map((m) => [m.id, m.scoreA, m.scoreB])])} names={teamNames} game={game} onCreate={actions.save} />
+        <NewMatch
+          key={JSON.stringify([matchRule, matches.map((m) => [m.id, m.finished, ...(m.finished ? [m.scoreA, m.scoreB] : [])])])}
+          names={teamNames}
+          rule={matchRule}
+          matches={matches}
+          onCreate={actions.save}
+        />
       )}
 
       {summary.matches > 0 && (
@@ -104,10 +132,18 @@ export function Matches({ teams, others, names, game, actions }: Props) {
   );
 }
 
-function NewMatch({ names, game, onCreate }: { names: string[]; game: GameDetails; onCreate: (match: Match) => void }) {
-  const next = nextMatch(names.length, game.matchRule, game.matches);
-  const [[teamA, teamB], setTeams] = useState(next.teams);
+type NewMatchProps = { names: string[]; rule: MatchRule; matches: Match[]; onCreate: (match: Match) => void };
+
+function NewMatch({ names, rule, matches, onCreate }: NewMatchProps) {
   const chooses = names.length > 2;
+  /** Nada em andamento nem na fila: a próxima pode começar já. */
+  const free = matches.every((m) => m.finished);
+  // Com jogos por vir ninguém sabe quem perde: a sugestão reveza os confrontos.
+  const next = nextMatch(names.length, free ? rule : "rotation", matches);
+  const [[teamA, teamB], setTeams] = useState(next.teams);
+
+  const create = ([a, b]: [number, number], startedAt: string | null) =>
+    onCreate({ id: crypto.randomUUID(), teamA: a, teamB: b, scoreA: 0, scoreB: 0, startedAt, finished: false, goals: [] });
 
   /** Escolher o time que já está do outro lado inverte os dois. */
   const choose = (side: 0 | 1, team: number) =>
@@ -127,7 +163,7 @@ function NewMatch({ names, game, onCreate }: { names: string[]; game: GameDetail
     <div className={styles.next}>
       {chooses && (
         <>
-          <h3>Próxima partida</h3>
+          <h3>{free ? "Próxima partida" : "Adicionar jogo"}</h3>
           <div className={styles.pair}>
             {select(0, teamA)}
             <span>x</span>
@@ -141,12 +177,18 @@ function NewMatch({ names, game, onCreate }: { names: string[]; game: GameDetail
           )}
         </>
       )}
-      <Button
-        variant="primary"
-        onClick={() => onCreate({ id: crypto.randomUUID(), teamA, teamB, scoreA: 0, scoreB: 0, finished: false, goals: [] })}
-      >
-        Começar partida
-      </Button>
+      {free && (
+        <Button variant="primary" onClick={() => create([teamA, teamB], new Date().toISOString())}>
+          Começar partida
+        </Button>
+      )}
+      {chooses && (
+        <div className={styles.add}>
+          <Button onClick={() => create([teamA, teamB], null)}>{free ? "Deixar na fila" : "Adicionar jogo"}</Button>
+          <Button onClick={() => fullRound(names.length, matches).forEach((pair) => create(pair, null))}>Adicionar rodada</Button>
+        </div>
+      )}
+      {chooses && <p>A rodada põe na fila todos contra todos: {(names.length * (names.length - 1)) / 2} jogos.</p>}
     </div>
   );
 }
