@@ -149,6 +149,14 @@ https://app.example.com/j/abc`);
   assert.doesNotMatch(bare, /Reservas|fixos|maps/);
 });
 
+test("texto sem os times: só data, local, mapa e link", () => {
+  const text = shareText({
+    config, formation: f, result: { ...result, fixed: ["g1"] }, names: new Map(players.map((p) => [p.id, p.id])), title: "Pelada",
+    startsAt: "2026-12-30T23:00:00Z", location: "Arena", mapUrl: "https://waze.com/ul/abc", url: "https://app.example.com/j/abc", withTeams: false,
+  });
+  assert.equal(text, "*Pelada*\nQua, 30/12 às 20:00\n\nArena\nhttps://waze.com/ul/abc\n\nPlacar ao vivo:\nhttps://app.example.com/j/abc");
+});
+
 test("link do mapa: vale o informado; sem ele, busca pelo nome do local", () => {
   assert.equal(mapLink("Nova Acec (quadra 3) & Cia", null), "https://www.google.com/maps/search/?api=1&query=Nova%20Acec%20%28quadra%203%29%20%26%20Cia");
   assert.equal(mapLink("Arena", "https://waze.com/ul/abc"), "https://waze.com/ul/abc");

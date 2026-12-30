@@ -15,6 +15,7 @@ import { useGame } from "../games/GameLayout";
 import { outsideTeams } from "../teams/useTeams";
 import { canShareFiles, canShareLink, isApple, shareFile, shareLink } from "./shareFile";
 import styles from "./ShareScreen.module.css";
+import { saveChoice, savedChoice, type TextChoice } from "./textChoice";
 import { renderTeamsImage, type ImageFormat, type ImageTheme } from "./teamsImage";
 
 export function ShareScreen() {
@@ -28,6 +29,7 @@ function Share({ result }: { result: DrawResult }) {
   const { config } = sport;
   const [format, setFormat] = useState<ImageFormat>("field");
   const [theme, setTheme] = useState<ImageTheme>("light");
+  const [choice, setChoice] = useState<TextChoice>(savedChoice);
   const [showOverall, setShowOverall] = useState(false);
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +45,7 @@ function Share({ result }: { result: DrawResult }) {
     location: game.location,
     mapUrl: game.mapUrl,
     url,
+    withTeams: choice === "full",
   });
   const link = `${window.location.host}/j/${game.publicSlug}`;
 
@@ -138,6 +141,18 @@ function Share({ result }: { result: DrawResult }) {
       </div>
       <section className={styles.text}>
         <h2>Texto</h2>
+        <Segmented
+          label="Conteúdo do texto"
+          value={choice}
+          options={[
+            { id: "full", label: "Com os times" },
+            { id: "short", label: "Sem os times" },
+          ]}
+          onChange={(next) => {
+            setChoice(next);
+            saveChoice(next);
+          }}
+        />
         <p className={styles.hint}>
           {!canShareFiles()
             ? "Use Copiar texto e cole na conversa."
