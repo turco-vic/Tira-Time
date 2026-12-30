@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { formationsFor } from "../src/domain/formations.js";
 import { blocksFor } from "../src/domain/overall.js";
 import { validateSport } from "../src/domain/validateSport.js";
 import { football } from "../server/db/seed/football.js";
@@ -14,6 +15,11 @@ test("há formação cadastrada para cada número de cada campo", () => {
       assert.ok(options.every((o) => o.slots.filter((s) => s.positionId === "gol").length === 1));
     }
   }
+});
+
+test("society com 8 na linha oferece as formações mais comuns", () => {
+  const names = formationsFor(football.config, "society", 8, "field").map((f) => f.name);
+  assert.deepEqual(names, ["2-4-2", "4-3-1", "3-3-2", "3-4-1", "3-2-3", "2-3-3", "4-2-2"]);
 });
 
 test("cada posição usa os Gerais e mais um bloco: goleiro ou linha", () => {
