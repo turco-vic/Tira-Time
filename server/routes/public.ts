@@ -29,7 +29,7 @@ export function publicRoutes({ db }: Deps) {
       .innerJoin(sports, eq(sports.id, groups.sportId))
       .where(eq(games.publicSlug, c.req.param("slug")));
     const field = game?.config.fieldTypes.find((f) => f.id === game.fieldTypeId);
-    if (!game?.result || !field) throw fail(404, "Jogo não encontrado");
+    if (!game?.result || !field) throw fail(404, "Pelada não encontrada");
 
     const [rows, matches] = await Promise.all([
       db

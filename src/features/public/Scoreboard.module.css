@@ -63,17 +63,11 @@
   min-width: 0;
 }
 
-.history b small {
+.history p small,
+.history span small {
   display: inline;
 }
 
 .history p {
-  line-height: 32px;
-}
-
-.number {
-  width: 16px;
-  color: var(--muted);
-  font-size: 14px;
   line-height: 32px;
 }

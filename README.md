@@ -23,8 +23,8 @@ O Tira Time usa as notas e as posições dos jogadores para montar times de for�
 - Troca de jogadores por toque depois do sorteio
 - Cor da camiseta de cada time (ou sem camisa), escolhida ou sorteada, e reserva livre ou de um time só
 - Três visualizações dos times: campo, lista e empilhados
-- Link público do jogo, sem notas nem overalls: times, placar ao vivo com os autores dos gols, jogos do dia, classificação e artilheiros
-- Partidas com placar, tempo e autores dos gols. A próxima é sugerida (quem perde sai ou rodízio fixo) ou vem de uma fila, montada jogo a jogo ou por rodadas de todos contra todos
+- Link público da pelada, sem notas nem overalls: times, placar ao vivo com os autores dos gols, jogos do dia, classificação e artilheiros
+- Jogos da pelada com placar, tempo e autores dos gols. O próximo é sugerido (quem perde sai ou rodízio fixo) ou vem de uma fila, montada jogo a jogo ou por rodadas de todos contra todos
 - Imagem dos times para WhatsApp e stories, em campo ou lista, clara ou escura, com os overalls escondidos por padrão. O link público vai na legenda ou em um envio à parte
 - Texto pronto para enviar no WhatsApp
 - Instalável no celular como app (PWA)

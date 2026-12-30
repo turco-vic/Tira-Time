@@ -98,3 +98,32 @@
 .hint + button {
   flex: none;
 }
+
+/* Atalho para os jogos, que ficam abaixo dos times. */
+.detailsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 20px;
+}
+
+.detailsRow p {
+  min-width: 0;
+}
+
+.detailsRow button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin: -8px 0;
+  padding: 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.detailsRow svg {
+  width: 18px;
+}

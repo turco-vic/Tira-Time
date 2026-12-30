@@ -68,10 +68,9 @@
   font: 600 18px/24px var(--display);
 }
 
-.running h3 span {
-  margin-left: 4px;
+.time {
   color: var(--muted);
-  font: 400 14px var(--body);
+  font-size: 14px;
 }
 
 .waiting {
@@ -88,10 +87,6 @@
 .waiting small {
   color: var(--muted);
   font-size: 14px;
-}
-
-.waiting > span small:first-child {
-  margin-right: 8px;
 }
 
 .waiting button {

@@ -84,6 +84,14 @@
   color: #fff;
 }
 
+@media (max-width: 350px) {
+  .segmented button {
+    flex-basis: auto;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+}
+
 .stepper {
   display: flex;
   align-items: center;

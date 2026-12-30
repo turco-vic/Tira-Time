@@ -55,12 +55,12 @@ export function matchRoutes({ db, atomic }: Deps) {
         db.select({ gameId: gameMatches.gameId, startedAt: gameMatches.startedAt, finishedAt: gameMatches.finishedAt }).from(gameMatches).where(eq(gameMatches.id, id)),
         db.select({ id: gamePlayers.playerId }).from(gamePlayers).where(eq(gamePlayers.gameId, gameId)),
       ]);
-      if (!game || (current && current.gameId !== gameId)) throw fail(404, "Partida não encontrada");
-      if (!game.result) throw fail(409, "Este jogo precisa ser sorteado de novo");
+      if (!game || (current && current.gameId !== gameId)) throw fail(404, "Jogo não encontrado");
+      if (!game.result) throw fail(409, "Esta pelada precisa ser sorteada de novo");
       const { teams } = game.result;
-      if (!teams[values.teamA] || !teams[values.teamB]) throw fail(400, "Time inexistente neste jogo");
+      if (!teams[values.teamA] || !teams[values.teamB]) throw fail(400, "Time inexistente nesta pelada");
       const known = new Set(present.map((p) => p.id));
-      if (scored.some((g) => g.playerId && !known.has(g.playerId))) throw fail(400, "Jogador inexistente neste jogo");
+      if (scored.some((g) => g.playerId && !known.has(g.playerId))) throw fail(400, "Jogador inexistente nesta pelada");
 
       const now = Date.now();
       const row = {
@@ -83,7 +83,7 @@ export function matchRoutes({ db, atomic }: Deps) {
     .delete("/:matchId", async (c) => {
       const gameId = uuidParam(c, "gameId");
       const [game] = await db.select({ id: games.id }).from(games).where(and(eq(games.id, gameId), eq(games.groupId, c.var.group.id)));
-      if (!game) throw fail(404, "Partida não encontrada");
+      if (!game) throw fail(404, "Jogo não encontrado");
       // Já não existir também serve: é o que quem apagou queria.
       await db.delete(gameMatches).where(and(eq(gameMatches.id, uuidParam(c, "matchId")), eq(gameMatches.gameId, gameId)));
       return c.body(null, 204);

@@ -47,15 +47,15 @@ export function GamesScreen() {
     );
 
   return (
-    <Screen title="Jogos">
+    <Screen title="Peladas">
       {noPlayers ? (
         <p className={styles.meta}>Cadastre os jogadores primeiro.</p>
       ) : (
-        data.length === 0 && <p className={styles.meta}>Nenhum jogo ainda.</p>
+        data.length === 0 && <p className={styles.meta}>Nenhuma pelada ainda.</p>
       )}
       {next && (
         <Link to={target(next)} className={styles.next}>
-          <span>Próximo jogo</span>
+          <span>Próxima pelada</span>
           <strong>{formatGameDate(next.startsAt)}</strong>
           <span>
             {format(next)}
@@ -74,7 +74,7 @@ export function GamesScreen() {
           </Button>
         ) : (
           <Button variant="primary" onClick={() => navigate("novo")}>
-            Novo jogo
+            Nova pelada
           </Button>
         )}
       </ActionBar>

@@ -98,8 +98,8 @@ function DetailsForm({ initial, game, save }: Props) {
 
   return (
     <Screen
-      title={game ? undefined : "Novo jogo"}
-      top={game ? <GameSteps current="dados" game={game} /> : <BackLink to={gamesPath} label="Jogos" />}
+      title={game ? undefined : "Nova pelada"}
+      top={game ? <GameSteps current="dados" game={game} /> : <BackLink to={gamesPath} label="Peladas" />}
     >
       <div className={styles.when}>
         <Labeled label="Data">
@@ -135,13 +135,13 @@ function DetailsForm({ initial, game, save }: Props) {
       {game && (
         <p className={styles.remove}>
           <Button variant="text" onClick={() => setRemoving(true)}>
-            Apagar jogo
+            Apagar pelada
           </Button>
         </p>
       )}
       {removing && game && (
         <Confirm
-          title="Apagar este jogo?"
+          title="Apagar esta pelada?"
           action="Apagar"
           onCancel={() => setRemoving(false)}
           onConfirm={() =>

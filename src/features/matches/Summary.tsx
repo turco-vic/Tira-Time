@@ -8,7 +8,7 @@ export function Summary({ matches, standings, names, scorers }: Props) {
   return (
     <section className={styles.summary} aria-label="Resumo">
       <h3>Classificação</h3>
-      <p>{matches === 1 ? "1 partida encerrada" : `${matches} partidas encerradas`}</p>
+      <p>{matches === 1 ? "1 jogo encerrado" : `${matches} jogos encerrados`}</p>
       <table>
         <thead>
           <tr>

@@ -81,7 +81,7 @@ export function gameRoutes({ db, atomic }: Deps) {
       selectPlayers(db, group).where(and(eq(players.groupId, group.id), isNull(players.archivedAt))),
       loadMatches(db, gameId),
     ]);
-    if (!game) throw fail(404, "Jogo não encontrado");
+    if (!game) throw fail(404, "Pelada não encontrada");
     // Quem não tem notas joga com a média do grupo.
     const average = averageRatings(group.sportConfig, everyone);
     return {
@@ -197,13 +197,13 @@ export function gameRoutes({ db, atomic }: Deps) {
         .delete(games)
         .where(inGroup(c.var.group, uuidParam(c, "gameId")))
         .returning({ id: games.id });
-      if (!removed.length) throw fail(404, "Jogo não encontrado");
+      if (!removed.length) throw fail(404, "Pelada não encontrada");
       return c.body(null, 204);
     })
     .post("/:gameId/draw", async (c) => {
       const { group } = c.var;
       const game = await loadGame(group, uuidParam(c, "gameId"));
-      if (game.matches.length && c.req.query("discardMatches") !== "true") throw fail(409, "Isso apaga as partidas deste jogo");
+      if (game.matches.length && c.req.query("discardMatches") !== "true") throw fail(409, "Isso apaga os jogos desta pelada");
       const needed = game.teamCount * MIN_PER_TEAM;
       const onField = game.rotatingMode === "field" ? countFixed(group.sportConfig, game.players) : 0;
       if (game.rotatingMode === "field" && !onField) throw fail(422, "Ninguém presente para ficar fixo no campo");
@@ -226,7 +226,7 @@ export function gameRoutes({ db, atomic }: Deps) {
       const body = await readBody(c, resultBody);
       const game = await loadGame(group, uuidParam(c, "gameId"));
       const saved = game.drawResult;
-      if (!saved) throw fail(409, "Este jogo precisa ser sorteado de novo");
+      if (!saved) throw fail(409, "Esta pelada precisa ser sorteada de novo");
       const { formation } = game;
       // Um app aberto antes da atualização não manda camiseta nem vínculo: vale o que está salvo.
       const reserveTeams = body.reserveTeams ?? saved.reserveTeams;

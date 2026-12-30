@@ -1,12 +1,13 @@
 import type { Match } from "../../domain/matches";
 import styles from "./Matches.module.css";
 
-type Props = Pick<Match, "teamA" | "teamB" | "scoreA" | "scoreB" | "finished"> & { names: string[] };
+type Props = Pick<Match, "teamA" | "teamB" | "scoreA" | "scoreB" | "finished"> & { names: string[]; number: number };
 
-/** "Time 1 2 x 1 Time 3" em uma linha. */
-export function MatchScore({ teamA, teamB, scoreA, scoreB, finished, names }: Props) {
+/** "Jogo 2: Time 1 2 x 1 Time 3", quebrando a linha se faltar espaço. */
+export function MatchScore({ teamA, teamB, scoreA, scoreB, finished, names, number }: Props) {
   return (
     <span className={styles.score}>
+      <small>Jogo {number}:</small>
       <span className={finished && scoreA < scoreB ? styles.lost : undefined}>{names[teamA]}</span>
       <b>
         {scoreA} <small>x</small> {scoreB}

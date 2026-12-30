@@ -4,7 +4,7 @@ import styles from "./NavBar.module.css";
 
 const items = [
   { to: "jogadores", label: "Jogadores", icon: <PeopleIcon /> },
-  { to: "jogos", label: "Jogos", icon: <CalendarIcon /> },
+  { to: "jogos", label: "Peladas", icon: <CalendarIcon /> },
   { to: "grupo", label: "Grupo", icon: <ShieldIcon /> },
 ];
 

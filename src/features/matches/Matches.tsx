@@ -35,8 +35,8 @@ export function Matches({ teams, others, names, game, actions }: Props) {
   );
 
   return (
-    <Section title="Partidas">
-      <Stepper label="Minutos por partida" value={matchMinutes} min={1} max={90} onChange={(value) => actions.settings({ matchMinutes: value })} />
+    <Section title="Jogos" id="jogos">
+      <Stepper label="Minutos por jogo" value={matchMinutes} min={1} max={90} onChange={(value) => actions.settings({ matchMinutes: value })} />
       {teams.length > 2 && (
         <div className={styles.rule}>
           <Segmented
@@ -52,12 +52,12 @@ export function Matches({ teams, others, names, game, actions }: Props) {
       )}
 
       {matches.length > 0 && (
-        <ol className={styles.list} aria-label="Jogos">
+        <ol className={styles.list} aria-label="Lista de jogos">
           {matches.map((m, i) =>
             m.finished ? (
               <li key={m.id}>
                 <button type="button" className={styles.finished} aria-expanded={openId === m.id} onClick={() => setOpenId(openId === m.id ? null : m.id)}>
-                  <MatchScore {...m} names={teamNames} />
+                  <MatchScore {...m} names={teamNames} number={i + 1} />
                   <ChevronDownIcon />
                 </button>
                 {openId === m.id && editor(m)}
@@ -65,7 +65,7 @@ export function Matches({ teams, others, names, game, actions }: Props) {
             ) : isWaiting(m) ? (
               <li key={m.id} className={styles.waiting}>
                 <span>
-                  <small>{i + 1}</small> {teamNames[m.teamA]} <small>x</small> {teamNames[m.teamB]}
+                  <small>Jogo {i + 1}:</small> {teamNames[m.teamA]} <small>x</small> {teamNames[m.teamB]}
                 </span>
                 {!playing && (
                   <Button variant={m.id === nextId ? "primary" : "outline"} onClick={() => actions.save({ ...m, startedAt: new Date().toISOString() })}>
@@ -84,11 +84,14 @@ export function Matches({ teams, others, names, game, actions }: Props) {
             ) : (
               <li key={m.id} className={styles.running}>
                 <h3>
-                  Partida {i + 1} <Clock startedAt={m.startedAt!} minutes={matchMinutes} />
+                  Jogo {i + 1}: {teamNames[m.teamA]} x {teamNames[m.teamB]}
                 </h3>
+                <p className={styles.time}>
+                  <Clock startedAt={m.startedAt!} minutes={matchMinutes} />
+                </p>
                 {editor(m)}
                 <div className={styles.action}>
-                  <Button onClick={() => actions.save({ ...m, finished: true })}>Encerrar partida</Button>
+                  <Button onClick={() => actions.save({ ...m, finished: true })}>Encerrar jogo</Button>
                 </div>
               </li>
             ),
@@ -118,8 +121,8 @@ export function Matches({ teams, others, names, game, actions }: Props) {
 
       {removing && (
         <Confirm
-          title="Excluir esta partida?"
-          detail="O placar e os gols dela são apagados."
+          title="Excluir este jogo?"
+          detail="O placar e os gols dele são apagados."
           action="Excluir"
           onCancel={() => setRemoving(null)}
           onConfirm={() => {
@@ -163,7 +166,7 @@ function NewMatch({ names, rule, matches, onCreate }: NewMatchProps) {
     <div className={styles.next}>
       {chooses && (
         <>
-          <h3>{free ? "Próxima partida" : "Adicionar jogo"}</h3>
+          <h3>{free ? "Próximo jogo" : "Adicionar jogo"}</h3>
           <div className={styles.pair}>
             {select(0, teamA)}
             <span>x</span>
@@ -179,7 +182,7 @@ function NewMatch({ names, rule, matches, onCreate }: NewMatchProps) {
       )}
       {free && (
         <Button variant="primary" onClick={() => create([teamA, teamB], new Date().toISOString())}>
-          Começar partida
+          Começar jogo
         </Button>
       )}
       {chooses && (
@@ -257,7 +260,7 @@ function ScoreEditor({ match, teams, others, names, onChange, onRemove }: Editor
         );
       })}
       <Button variant="text" onClick={onRemove}>
-        Excluir partida
+        Excluir jogo
       </Button>
     </div>
   );

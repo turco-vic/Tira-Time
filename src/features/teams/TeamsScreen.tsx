@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate } from "../../domain/formatDate";
+import { isRunning } from "../../domain/matches";
 import { groupTitle } from "../../domain/overall";
 import { reserveTeam } from "../../domain/swap";
 import type { DrawResult } from "../../domain/types";
@@ -45,6 +46,7 @@ function Teams({ result }: { result: DrawResult }) {
     ...(improvised.length ? [`Fora de posição: ${improvised.map((s) => `${s.player!.name} (${s.label})`).join(", ")}`] : []),
     ...crowded.map((t) => `${t.name} tem mais de um sem notas: ${t.unknown.join(", ")}`),
   ];
+  const live = game.matches.find(isRunning);
   const choosesPair = view === "field" && teams.length > 2;
 
   const shared = {
@@ -94,18 +96,22 @@ function Teams({ result }: { result: DrawResult }) {
             </label>
           )}
         </div>
-        <p className={styles.details}>
-          {field.name} {game.playersPerTeam} · {formation.name}
-          {game.location && ` · ${game.location}`}
-        </p>
+        <div className={styles.detailsRow}>
+          <p className={styles.details}>
+            {field.name} {game.playersPerTeam} · {formation.name}
+            {game.location && ` · ${game.location}`}
+          </p>
+          <button type="button" onClick={() => document.getElementById("jogos")?.scrollIntoView({ behavior: "smooth" })}>
+            {live ? `Ao vivo: ${live.scoreA} x ${live.scoreB}` : "Ver jogos"}
+            <ChevronDownIcon />
+          </button>
+        </div>
       </header>
 
       {fixed.length > 0 && <FixedRow {...shared} title={groupTitle(sport.config)} fixed={fixed} />}
       {view === "field" && <FieldView {...shared} pair={pair} />}
       {view === "list" && <ListView {...shared} />}
       {view === "stacked" && <StackedView {...shared} />}
-
-      <Shirts teams={teams} onChange={state.setShirts} />
 
       <Matches
         teams={teams}
@@ -118,10 +124,12 @@ function Teams({ result }: { result: DrawResult }) {
         actions={matches}
       />
 
+      <Shirts teams={teams} onChange={state.setShirts} />
+
       {redrawing && (
         <Confirm
           title="Sortear de novo?"
-          detail="As partidas e os gols deste jogo são apagados."
+          detail="Os jogos e os gols desta pelada são apagados."
           action="Sortear"
           onCancel={() => setRedrawing(false)}
           onConfirm={() => {

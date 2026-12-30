@@ -160,7 +160,7 @@ function PlayerForm({ player, back }: { player?: RatedPlayer; back?: Return }) {
       {removing && player && (
         <Confirm
           title={`Excluir ${player.name}?`}
-          detail="Os jogos antigos continuam mostrando o nome."
+          detail="As peladas antigas continuam mostrando o nome."
           action="Excluir"
           onCancel={() => setRemoving(false)}
           onConfirm={() => run(() => players.remove(group.id, player.id))}

@@ -27,9 +27,9 @@ export function Scoreboard({ game }: { game: PublicGame }) {
   return (
     <div className={styles.board}>
       {running.map((m, i) => (
-        <section key={i} className={styles.live} aria-label="Partida em andamento">
+        <section key={i} className={styles.live} aria-label="Jogo em andamento">
           <p>
-            <b>Ao vivo</b> <Clock startedAt={m.startedAt!} minutes={game.matchMinutes} />
+            <b>Ao vivo</b> Jogo {finished.length + i + 1} · <Clock startedAt={m.startedAt!} minutes={game.matchMinutes} />
           </p>
           <div className={styles.sides} aria-live="polite">
             {([[m.teamA, m.scoreA], [m.teamB, m.scoreB]] as const).map(([team, score]) => (
@@ -48,8 +48,8 @@ export function Scoreboard({ game }: { game: PublicGame }) {
           <ol className={styles.history}>
             {waiting.map((m, i) => (
               <li key={i}>
-                <span className={styles.number}>{finished.length + running.length + i + 1}</span>
                 <p>
+                  <small>Jogo {finished.length + running.length + i + 1}:</small>{" "}
                   {names[m.teamA]} x {names[m.teamB]}
                 </p>
               </li>
@@ -68,9 +68,8 @@ export function Scoreboard({ game }: { game: PublicGame }) {
               });
               return (
                 <li key={i}>
-                  <span className={styles.number}>{i + 1}</span>
                   <div>
-                    <MatchScore {...m} names={names} />
+                    <MatchScore {...m} names={names} number={i + 1} />
                     {goals.map((g) => (
                       <small key={g}>{g}</small>
                     ))}
