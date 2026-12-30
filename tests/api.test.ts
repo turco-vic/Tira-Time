@@ -359,10 +359,10 @@ test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra
 
   const page = await api.anonymous("GET", `/public/games/${created.publicSlug}`);
   assert.deepEqual(page.body.matches, [
-    { teamA: 0, teamB: 1, scoreA: 4, scoreB: 1, startedAt: START, finished: true, goals: [
+    { teamA: 0, teamB: 1, scoreA: 4, scoreB: 1, startedAt: START, finished: true, fixed: null, goals: [
       ...[2, 0, 1].map((i) => ({ team: 0, player: nameOf(ids[i]!), ownGoal: false })), { team: 1, player: null, ownGoal: true },
     ] },
-    { teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, startedAt: START, finished: false, goals: [] },
+    { teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, startedAt: START, finished: false, fixed: null, goals: [] },
   ]);
   assert.deepEqual(page.body.scorers, [2, 0, 1].map((i) => ({ name: nameOf(ids[i]!), goals: 1 })));
   for (const id of [...ids, first, second]) assert.ok(!page.text.includes(id));
@@ -371,6 +371,24 @@ test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra
   for (const bad of [{ matchMinutes: 0 }, { matchMinutes: 91 }, { matchRule: "x" }]) assert.equal((await ana("PATCH", url, bad)).status, 400);
   for (let i = 0; i < 2; i++) assert.equal((await ana("DELETE", `${url}/matches/${second}`)).status, 204);
   assert.deepEqual((await ana("GET", url)).body.matches.map((m: { id: string }) => m.id), [first]);
+});
+
+test("goleiros fixos: o link público diz quem fica com cada time nos jogos por vir", async () => {
+  const { path, ids } = await newGroup(ana);
+  const created = await ana("POST", `${path}/games`, { ...gameBody(ids), playersPerTeam: 3, teamCount: 3, rotatingMode: "field" });
+  assert.equal(created.status, 201, created.text);
+  const url = `${path}/games/${created.body.id}`;
+  const { drawResult } = (await ana("POST", `${url}/draw`)).body;
+  assert.equal(drawResult.fixed.length, 2);
+  for (const [teamA, teamB, finished] of [[0, 1, true], [0, 2, false], [1, 2, false]]) {
+    await ana("PUT", `${url}/matches/${randomUUID()}`, matchBody({ teamA, teamB, finished, startedAt: finished ? START : null }));
+  }
+  const page = await api.anonymous("GET", `/public/games/${created.body.publicSlug}`);
+  const turns = page.body.matches.map((m: { fixed: string[] | null }) => m.fixed);
+  assert.equal(turns[0], null);
+  assert.deepEqual(turns[2], [...turns[1]].reverse(), "o time 3 joga uma vez com cada um");
+  assert.deepEqual([...turns[1]].sort(), [...page.body.fixed.players].sort());
+  for (const id of ids) assert.ok(!page.text.includes(id));
 });
 
 test("link do mapa: salva, é lembrado na lista, não some em outra edição e recusa link de fora", async () => {

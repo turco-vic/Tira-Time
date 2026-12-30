@@ -120,6 +120,7 @@ function Teams({ result }: { result: DrawResult }) {
           { title: "Reservas", people: reserves },
         ]}
         names={new Map([...players.values()].map((p) => [p.id, p.name]))}
+        fixed={{ title: groupTitle(sport.config), ids: result.fixed ?? [] }}
         game={game}
         actions={matches}
       />

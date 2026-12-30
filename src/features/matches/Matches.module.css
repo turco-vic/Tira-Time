@@ -78,10 +78,15 @@
   align-items: center;
   gap: 4px;
   min-height: 56px;
+  padding: 6px 0;
 }
 
 .waiting > span {
   flex: 1;
+}
+
+.waiting > span span {
+  white-space: nowrap;
 }
 
 .waiting small {
@@ -91,6 +96,18 @@
 
 .waiting button {
   flex: none;
+}
+
+.turn,
+.waiting .turn {
+  display: block;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.waiting .turn {
+  color: var(--muted);
 }
 
 .remove {

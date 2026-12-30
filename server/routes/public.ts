@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { fixedTurns } from "../../src/domain/fixedTurns.js";
 import { inOrder, summarize } from "../../src/domain/matches.js";
 import { groupTitle, rotatingSlot, slotLabel } from "../../src/domain/overall.js";
 import { shownName } from "../../src/domain/playerNames.js";
@@ -31,7 +32,7 @@ export function publicRoutes({ db }: Deps) {
     const field = game?.config.fieldTypes.find((f) => f.id === game.fieldTypeId);
     if (!game?.result || !field) throw fail(404, "Pelada não encontrada");
 
-    const [rows, matches] = await Promise.all([
+    const [rows, stored] = await Promise.all([
       db
         .select({ id: players.id, name: players.name, nickname: players.nickname })
         .from(gamePlayers)
@@ -40,6 +41,8 @@ export function publicRoutes({ db }: Deps) {
       loadMatches(db, game.id),
     ]);
     const { formation, result } = game;
+    const matches = inOrder(stored);
+    const turns = fixedTurns(result.fixed ?? [], matches);
     const names = new Map(rows.map((r) => [r.id, shownName(r)]));
     const shown = (id: string) => names.get(id) ?? "";
     const rotatingId = rotatingSlot(game.config, formation)?.id;
@@ -68,8 +71,10 @@ export function publicRoutes({ db }: Deps) {
       reserves: game.result.reserves.map(shown),
       reserveTeams: game.result.reserves.map((id) => reserveTeam(result, id)),
       matchMinutes: game.matchMinutes,
-      matches: inOrder(matches).map(({ teamA, teamB, scoreA, scoreB, startedAt, finished, goals }) => ({
+      matches: matches.map(({ teamA, teamB, scoreA, scoreB, startedAt, finished, goals }, i) => ({
         teamA, teamB, scoreA, scoreB, startedAt, finished,
+        // Só do que ainda vale: trocar um fixo no meio do dia não reescreve o que já foi jogado.
+        fixed: (!finished && turns[i]?.map((id) => id && shown(id))) || null,
         goals: goals.map(({ team, playerId, ownGoal }) => ({ team, player: playerId && shown(playerId), ownGoal })),
       })),
       scorers: summarize(result.teams.length, matches).scorers.map(({ playerId, goals }) => ({ name: shown(playerId), goals })),

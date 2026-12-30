@@ -1,6 +1,7 @@
 import type { PublicGame } from "../../data/repositories";
 import { isRunning, isWaiting, standings } from "../../domain/matches";
 import { Clock } from "../matches/Clock";
+import { FixedTurn } from "../matches/FixedTurn";
 import { MatchScore } from "../matches/MatchScore";
 import { Summary } from "../matches/Summary";
 import styles from "./Scoreboard.module.css";
@@ -40,6 +41,7 @@ export function Scoreboard({ game }: { game: PublicGame }) {
               </div>
             ))}
           </div>
+          {game.fixed && m.fixed && <FixedTurn title={game.fixed.title} names={m.fixed} teams={[names[m.teamA]!, names[m.teamB]!]} />}
         </section>
       ))}
       {waiting.length > 0 && (
@@ -48,10 +50,12 @@ export function Scoreboard({ game }: { game: PublicGame }) {
           <ol className={styles.history}>
             {waiting.map((m, i) => (
               <li key={i}>
-                <p>
-                  <small>Jogo {finished.length + running.length + i + 1}:</small>{" "}
-                  {names[m.teamA]} x {names[m.teamB]}
-                </p>
+                <div>
+                  <p>
+                    <small>Jogo {finished.length + running.length + i + 1}:</small> {names[m.teamA]} x {names[m.teamB]}
+                  </p>
+                  {game.fixed && m.fixed && <FixedTurn title={game.fixed.title} names={m.fixed} />}
+                </div>
               </li>
             ))}
           </ol>

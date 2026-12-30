@@ -5,7 +5,9 @@ import type { TeamView } from "../../domain/overall";
 import { Button, Confirm, Section, Segmented, Stepper } from "../../ui/controls";
 import { ChevronDownIcon } from "../../ui/icons";
 import styles from "./Matches.module.css";
+import { fixedTurns } from "../../domain/fixedTurns";
 import { Clock } from "./Clock";
+import { FixedTurn } from "./FixedTurn";
 import { MatchScore } from "./MatchScore";
 import { Summary } from "./Summary";
 import type { MatchActions } from "./useMatches";
@@ -16,19 +18,30 @@ type Props = {
   /** Quem não é de nenhum time, mas pode ter entrado e feito gol. */
   others: People[];
   names: ReadonlyMap<string, string>;
+  /** Fixos no campo, que se revezam entre os times. */
+  fixed: { title: string; ids: string[] };
   game: GameDetails;
   actions: MatchActions;
 };
 
-export function Matches({ teams, others, names, game, actions }: Props) {
+export function Matches({ teams, others, names, fixed, game, actions }: Props) {
   const { matchMinutes, matchRule } = game;
   const matches = inOrder(game.matches);
+  const turns = fixedTurns(fixed.ids, matches);
   const [openId, setOpenId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const teamNames = teams.map((t) => t.name);
   const playing = matches.some(isRunning);
   const nextId = matches.find(isWaiting)?.id;
   const summary = summarize(teams.length, matches);
+
+  const turn = (i: number, withTeams = false) => {
+    const { teamA, teamB } = matches[i]!;
+    const pair = turns[i];
+    if (!pair) return null;
+    const name = (id: string | null) => (id && names.get(id)) || null;
+    return <FixedTurn title={fixed.title} names={[name(pair[0]), name(pair[1])]} teams={withTeams ? [teamNames[teamA]!, teamNames[teamB]!] : undefined} />;
+  };
 
   const editor = (match: Match) => (
     <ScoreEditor match={match} teams={teams} others={others} names={names} onChange={actions.save} onRemove={() => setRemoving(match.id)} />
@@ -65,7 +78,8 @@ export function Matches({ teams, others, names, game, actions }: Props) {
             ) : isWaiting(m) ? (
               <li key={m.id} className={styles.waiting}>
                 <span>
-                  <small>Jogo {i + 1}:</small> {teamNames[m.teamA]} <small>x</small> {teamNames[m.teamB]}
+                  <small>Jogo {i + 1}:</small> <span>{teamNames[m.teamA]}</span> <small>x</small> <span>{teamNames[m.teamB]}</span>
+                  {turn(i)}
                 </span>
                 {!playing && (
                   <Button variant={m.id === nextId ? "primary" : "outline"} onClick={() => actions.save({ ...m, startedAt: new Date().toISOString() })}>
@@ -89,6 +103,7 @@ export function Matches({ teams, others, names, game, actions }: Props) {
                 <p className={styles.time}>
                   <Clock startedAt={m.startedAt!} minutes={matchMinutes} />
                 </p>
+                {turn(i, true)}
                 {editor(m)}
                 <div className={styles.action}>
                   <Button onClick={() => actions.save({ ...m, finished: true })}>Encerrar jogo</Button>

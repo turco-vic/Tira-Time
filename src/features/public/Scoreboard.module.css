@@ -38,6 +38,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.live > small {
+  margin-top: 10px;
+  text-align: center;
+}
+
 .board small {
   display: block;
   color: var(--muted);
