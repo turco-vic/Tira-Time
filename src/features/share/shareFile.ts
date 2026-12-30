@@ -7,7 +7,7 @@ export const canShareFiles = () =>
 export const canShareLink = () => !!navigator.share && onPhone();
 
 /** No iPhone, imagem com texto junto chega ao WhatsApp só como texto. Lá, o link vai em outro envio. */
-const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 /** Fechou o menu sem escolher: não é erro. */
 const cancelled = (error: unknown) => (error as Error).name === "AbortError";
@@ -33,8 +33,8 @@ export async function shareFile(file: File, text: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Abre o menu de compartilhar ou, sem ele, copia. */
-export async function shareLink(text: string): Promise<"shared" | "copied" | "failed"> {
+/** Abre o menu de compartilhar com o texto ou, sem ele, copia só o link. */
+export async function shareLink(text: string, url: string): Promise<"shared" | "copied" | "failed"> {
   if (canShareLink()) {
     try {
       await navigator.share({ text });
@@ -43,5 +43,5 @@ export async function shareLink(text: string): Promise<"shared" | "copied" | "fa
       if (cancelled(error)) return "shared";
     }
   }
-  return (await copyText(text)) ? "copied" : "failed";
+  return (await copyText(url)) ? "copied" : "failed";
 }

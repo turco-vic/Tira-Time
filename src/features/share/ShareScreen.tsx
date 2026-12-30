@@ -3,7 +3,7 @@ import { Navigate } from "react-router";
 import { useGroup } from "../../app/GroupLayout";
 import { formatGameDate, toInputs } from "../../domain/formatDate";
 import { groupTitle, viewTeam } from "../../domain/overall";
-import { shareText } from "../../domain/shareText";
+import { CAPTION_LIMIT, shareText } from "../../domain/shareText";
 import { reserveName, shownName, shownPlayers } from "../../domain/playerNames";
 import { reserveTeam } from "../../domain/swap";
 import type { DrawResult } from "../../domain/types";
@@ -13,7 +13,7 @@ import { EyeIcon, EyeOffIcon } from "../../ui/icons";
 import { BackLink, Screen } from "../../ui/Screen";
 import { useGame } from "../games/GameLayout";
 import { outsideTeams } from "../teams/useTeams";
-import { canShareFiles, canShareLink, shareFile, shareLink } from "./shareFile";
+import { canShareFiles, canShareLink, isApple, shareFile, shareLink } from "./shareFile";
 import styles from "./ShareScreen.module.css";
 import { renderTeamsImage, type ImageFormat, type ImageTheme } from "./teamsImage";
 
@@ -33,7 +33,16 @@ function Share({ result }: { result: DrawResult }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<"text" | "link" | null>(null);
   const url = `${window.location.origin}/j/${game.publicSlug}`;
-  const invite = `${group.name}, ${formatGameDate(game.startsAt)}\nTimes e placar ao vivo: ${url}`;
+  const text = shareText({
+    config,
+    formation: game.formation,
+    result,
+    names: new Map(game.players.map((p) => [p.id, shownName(p)])),
+    title: group.name,
+    startsAt: game.startsAt,
+    location: game.location,
+    url,
+  });
   const link = `${window.location.host}/j/${game.publicSlug}`;
 
   // A imagem fica pronta antes do toque: o iPhone só abre o menu de compartilhar logo depois dele.
@@ -74,22 +83,12 @@ function Share({ result }: { result: DrawResult }) {
   }, [format, theme, showOverall, game, result, group.name, config, link]);
 
   async function copy() {
-    const text = shareText({
-      config,
-      formation: game.formation,
-      result,
-      names: new Map(game.players.map((p) => [p.id, shownName(p)])),
-      title: group.name,
-      startsAt: game.startsAt,
-      location: game.location,
-      url,
-    });
     if (await copyText(text)) setCopied("text");
     else setError("Não foi possível copiar.");
   }
 
   async function sendLink() {
-    const outcome = await shareLink(invite);
+    const outcome = await shareLink(text, url);
     if (outcome === "copied") setCopied("link");
     if (outcome === "failed") setError("Não foi possível copiar.");
   }
@@ -136,11 +135,25 @@ function Share({ result }: { result: DrawResult }) {
       <div className={styles.preview} aria-busy={!image}>
         {image && <img src={image.url} alt={`Prévia da imagem com os times, ${showOverall ? "com" : "sem"} overall`} />}
       </div>
+      <section className={styles.text}>
+        <h2>Texto</h2>
+        <p className={styles.hint}>
+          {!canShareFiles()
+            ? "Use Copiar texto e cole na conversa."
+            : isApple()
+              ? "No iPhone a imagem vai sozinha. Toque em Enviar link para mandar este texto."
+              : "Vai como legenda da imagem."}
+          {canShareFiles() && !isApple() && text.length > CAPTION_LIMIT && " É longo e o WhatsApp pode cortar o final: mande também por Enviar link."}
+        </p>
+        <p className={styles.message}>
+          {text.split(/\*(.+?)\*/).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}
+        </p>
+      </section>
       <ActionBar error={error}>
         <Button onClick={copy}>
           <span aria-live="polite">{copied === "text" ? "Copiado" : "Copiar texto"}</span>
         </Button>
-        <Button variant="primary" disabled={!image} onClick={() => image && shareFile(image.file, invite)}>
+        <Button variant="primary" disabled={!image} onClick={() => image && shareFile(image.file, text)}>
           {canShareFiles() ? "Compartilhar" : "Baixar imagem"}
         </Button>
       </ActionBar>

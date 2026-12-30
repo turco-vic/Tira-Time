@@ -15,6 +15,12 @@ export function formatGameDate(date: Date | string): string {
   return `${get("weekday").replace(".", "")}, ${get("day")}/${get("month")}, ${get("hour")}:${get("minute")}`;
 }
 
+/** Ex.: "Qua, 30/12 às 20:00". */
+export function formatShareDate(date: Date | string): string {
+  const [day = "", number, time] = formatGameDate(date).split(", ");
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${number} às ${time}`;
+}
+
 /** Valores para os campos de data e hora, no horário de Brasília. */
 export function toInputs(date: Date | string): { date: string; time: string } {
   const text = new Date(date).toLocaleString("sv-SE", { timeZone: TIME_ZONE });

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { brToIso, formatGameDate, fromInputs, isoToBr, isTime, maskDate, maskTime, toInputs, weekday } from "../src/domain/formatDate.js";
 import { formationsFor } from "../src/domain/formations.js";
 import { viewTeam } from "../src/domain/overall.js";
+import { mapLink } from "../src/domain/maps.js";
 import { shareText } from "../src/domain/shareText.js";
 import { isValidResult, reserveTeam, swapLimit, swapPlayers } from "../src/domain/swap.js";
 import type { DrawResult } from "../src/domain/types.js";
@@ -51,10 +52,10 @@ test("reserva de um time só troca com quem é dele, e quem sai fica no lugar", 
 
 test("texto do WhatsApp com camiseta e reserva de um time", () => {
   const [first, second] = result.teams;
-  const text = shareText({ config, formation: f, result: { ...result, teams: [{ ...first!, shirt: "preta" }, { ...second!, shirt: "sem camisa" }], reserveTeams: [1] }, names: new Map(players.map((p) => [p.id, p.id])), title: "Pelada", startsAt: "2026-12-30T23:00:00Z" });
+  const text = shareText({ config, formation: f, result: { ...result, teams: [{ ...first!, shirt: "preta" }, { ...second!, shirt: "sem camisa" }], reserveTeams: [1] }, names: new Map(players.map((p) => [p.id, p.id])), title: "Pelada", startsAt: "2026-12-30T23:00:00Z", url: "https://app.example.com/j/abc" });
   assert.match(text, /\*Time 1\* \(camiseta preta\)\n/);
   assert.match(text, /\*Time 2\* \(sem camisa\)\n/);
-  assert.match(text, /\*Reservas\*\nr1 \(Time 2\)$/);
+  assert.match(text, /\*Reservas:\*\nr1 \(Time 2\)\n/);
 });
 
 test("em rodízio, nem goleiro de posição tira o time do rodízio", () => {
@@ -72,8 +73,8 @@ test("fixo no campo troca com jogador de time e conta na conferência dos presen
   const ids = players.map((p) => p.id).filter((id) => id !== "r1");
   assert.ok(isValidResult(swapped, line, 2, ids));
   assert.ok(!isValidResult({ ...swapped, fixed: [] }, line, 2, ids));
-  const text = shareText({ config, formation: line, result: field, names: new Map(ids.map((id) => [id, id])), title: "Pelada", startsAt: "2026-12-30T23:00:00Z" });
-  assert.match(text, /20:00\n\n\*Goleiros\*\ng1\nb0\n\n\*a\*\nFIXO: a1/);
+  const text = shareText({ config, formation: line, result: field, names: new Map(ids.map((id) => [id, id])), title: "Pelada", startsAt: "2026-12-30T23:00:00Z", url: "https://app.example.com/j/abc" });
+  assert.match(text, /20:00\n\n\*a\*\na1\n[^]*\n\n\*Goleiros fixos:\*\ng1\nb0\n\nPlacar ao vivo:\n/);
 });
 
 test("overall muda na troca, e desfazer volta ao estado inicial", () => {
@@ -119,29 +120,40 @@ test("texto do WhatsApp", () => {
   const names = new Map(players.map((p) => [p.id, p.id === "a1" ? "Zé *Bala*" : p.id]));
   const text = shareText({ config, formation: f, result, names, title: "Pelada de quarta", startsAt: "2026-12-30T23:00:00Z", location: "Arena", url: "https://app.example.com/j/abc" });
   assert.equal(text, `*Pelada de quarta*
-qua, 30/12, 20:00
+Qua, 30/12 às 20:00
+
 Arena
+https://www.google.com/maps/search/?api=1&query=Arena
 
 *Time 1*
-GOL: g1
-FIXO: Zé Bala
-ALA E: a2
-ALA D: a3
-PIVÔ: a4
+g1 (GOL)
+Zé Bala
+a2
+a3
+a4
 
 *Time 2*
-GOL: b0 (rodízio)
-FIXO: b1
-ALA E: b2
-ALA D: b3
-PIVÔ: b4
+b0 (GOL)
+b1
+b2
+b3
+b4
 
-*Reservas*
+*Reservas:*
 r1
 
+Placar ao vivo:
 https://app.example.com/j/abc`);
+  const bare = shareText({ config, formation: f, result: { ...result, reserves: [] }, names, title: "P", startsAt: "2026-12-30T23:00:00Z", url: "https://x.y/j/a" });
+  assert.match(bare, /20:00\n\n\*Time 1\*/);
+  assert.doesNotMatch(bare, /Reservas|fixos|maps/);
 });
 
+test("link do mapa: vale o informado; sem ele, busca pelo nome do local", () => {
+  assert.equal(mapLink("Nova Acec (quadra 3) & Cia", null), "https://www.google.com/maps/search/?api=1&query=Nova%20Acec%20%28quadra%203%29%20%26%20Cia");
+  assert.equal(mapLink("Arena", "https://waze.com/ul/abc"), "https://waze.com/ul/abc");
+  assert.equal(mapLink(" ", null), null);
+});
 test("campos de data e hora usam Brasília nos dois sentidos", () => {
   assert.equal(fromInputs("2026-12-30", "20:00"), "2026-12-30T23:00:00.000Z");
   assert.deepEqual(toInputs("2026-12-31T01:30:00Z"), { date: "2026-12-30", time: "22:30" });
