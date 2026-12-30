@@ -79,8 +79,24 @@ export function withScore(match: Match, team: number, score: number): Match {
   };
 }
 
-/** Partidas, vitórias e artilheiros, contando só o que já foi encerrado. */
-export function summarize(teamCount: number, matches: Match[]) {
+export type Standing = { team: number; played: number; wins: number; draws: number; balance: number };
+
+/** Mais vitórias primeiro; depois empates, saldo e, por fim, quem jogou menos. */
+export function standings(teamCount: number, finished: Result[]): Standing[] {
+  return Array.from({ length: teamCount }, (_, team) => {
+    const margins = finished.filter((m) => has(m, team)).map((m) => (m.teamA === team ? 1 : -1) * (m.scoreA - m.scoreB));
+    return {
+      team,
+      played: margins.length,
+      wins: margins.filter((d) => d > 0).length,
+      draws: margins.filter((d) => d === 0).length,
+      balance: margins.reduce((sum, d) => sum + d, 0),
+    };
+  }).sort((a, b) => b.wins - a.wins || b.draws - a.draws || b.balance - a.balance || a.played - b.played);
+}
+
+/** Partidas, classificação e artilheiros, contando só o que já foi encerrado. */
+export function summarize(teamCount: number, matches: Pick<Match, keyof Result | "finished" | "goals">[]) {
   const finished = matches.filter((m) => m.finished);
   const scorers = new Map<string, number>();
   for (const { playerId, ownGoal } of finished.flatMap((m) => m.goals)) {
@@ -88,11 +104,7 @@ export function summarize(teamCount: number, matches: Match[]) {
   }
   return {
     matches: finished.length,
-    teams: Array.from({ length: teamCount }, (_, team) => ({
-      team,
-      played: total(finished, team),
-      wins: finished.filter((m) => (m.teamA === team && m.scoreA > m.scoreB) || (m.teamB === team && m.scoreB > m.scoreA)).length,
-    })).sort((a, b) => b.wins - a.wins || a.played - b.played),
+    teams: standings(teamCount, finished),
     scorers: [...scorers].map(([playerId, goals]) => ({ playerId, goals })).sort((a, b) => b.goals - a.goals),
   };
 }

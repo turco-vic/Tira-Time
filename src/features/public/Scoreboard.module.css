@@ -1,0 +1,75 @@
+.board {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.board h2 {
+  font-size: 20px;
+}
+
+.live {
+  padding: 14px 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.live > p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.live > p b {
+  margin-right: 6px;
+  color: var(--focus);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 8px;
+  text-align: center;
+}
+
+.sides strong {
+  display: block;
+  font: 600 72px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.board small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.history div {
+  flex: 1;
+  min-width: 0;
+}
+
+.history b small {
+  display: inline;
+}
+
+.number {
+  width: 16px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 32px;
+}

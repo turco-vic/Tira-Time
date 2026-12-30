@@ -23,9 +23,9 @@ O Tira Time usa as notas e as posições dos jogadores para montar times de for�
 - Troca de jogadores por toque depois do sorteio
 - Cor da camiseta de cada time (ou sem camisa), escolhida ou sorteada, e reserva livre ou de um time só
 - Três visualizações dos times: campo, lista e empilhados
-- Link público do jogo com os times e o placar, sem notas nem overalls
+- Link público do jogo, sem notas nem overalls: times, placar ao vivo com os autores dos gols, jogos do dia, classificação e artilheiros
 - Partidas com placar e autores dos gols, sugestão da próxima (quem perde sai ou rodízio fixo) e resumo com vitórias e artilheiros
-- Imagem dos times para WhatsApp e stories, em campo ou lista, clara ou escura, com os overalls escondidos por padrão
+- Imagem dos times para WhatsApp e stories, em campo ou lista, clara ou escura, com os overalls escondidos por padrão. O link público vai na legenda ou em um envio à parte
 - Texto pronto para enviar no WhatsApp
 - Instalável no celular como app (PWA)
 

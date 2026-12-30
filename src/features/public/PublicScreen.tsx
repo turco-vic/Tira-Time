@@ -6,13 +6,15 @@ import { formatGameDate } from "../../domain/formatDate";
 import { reserveName } from "../../domain/playerNames";
 import { Status } from "../../ui/Screen";
 import type { LineupTeam } from "../teams/Lineup";
-import { MatchScore } from "../matches/MatchScore";
 import { FaceOff, StackedPitches } from "../teams/views";
 import styles from "./PublicScreen.module.css";
+import { Scoreboard } from "./Scoreboard";
+import { useLive } from "./useLive";
 
 export function PublicScreen() {
   const { slug = "" } = useParams();
-  const { data: game, error } = useData(`public:${slug}`, () => games.public(slug), { cached: false });
+  const { data: game, error, set } = useData(`public:${slug}`, () => games.public(slug), { cached: false });
+  useLive(slug, game, set);
   if (!game) return <Status error={error instanceof NotFound ? new Error("Este link não existe, ou os times ainda não foram sorteados.") : error} />;
 
   // A API pública não manda ids: a vaga identifica o jogador.
@@ -41,6 +43,7 @@ export function PublicScreen() {
         <h1>{formatGameDate(game.startsAt)}</h1>
         <p>{game.location}</p>
       </header>
+      {game.matches.length > 0 && <Scoreboard game={game} />}
       {game.fixed && (
         <p className={styles.fixed}>
           <b>{game.fixed.title}</b> {game.fixed.players.join(", ")}
@@ -58,18 +61,6 @@ export function PublicScreen() {
         </>
       ) : (
         <StackedPitches field={game.field} teams={teams} />
-      )}
-      {game.matches.length > 0 && (
-        <section className={styles.reserves}>
-          <h2>Partidas de {game.matchMinutes} min</h2>
-          <ol className={styles.matches}>
-            {game.matches.map((m, i) => (
-              <li key={i}>
-                <MatchScore {...m} names={game.teams.map((t) => t.name)} />
-              </li>
-            ))}
-          </ol>
-        </section>
       )}
       {game.reserves.length > 0 && (
         <section className={styles.reserves}>

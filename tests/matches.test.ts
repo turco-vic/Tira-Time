@@ -56,6 +56,10 @@ test("resumo: só partidas encerradas, sem contar gol contra para o artilheiro",
     m(0, 1, 5, 0, { finished: false, goals: [goal("a")] }),
   ]);
   assert.equal(summary.matches, 3);
-  assert.deepEqual(summary.teams, [{ team: 0, played: 2, wins: 1 }, { team: 2, played: 2, wins: 1 }, { team: 1, played: 2, wins: 0 }]);
+  assert.deepEqual(summary.teams, [
+    { team: 2, played: 2, wins: 1, draws: 1, balance: 2 },
+    { team: 0, played: 2, wins: 1, draws: 1, balance: 1 },
+    { team: 1, played: 2, wins: 0, draws: 0, balance: -3 },
+  ]);
   assert.deepEqual(summary.scorers, [{ playerId: "b", goals: 2 }, { playerId: "a", goals: 1 }]);
 });

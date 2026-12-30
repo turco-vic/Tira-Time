@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { summarize } from "../../src/domain/matches.js";
 import { groupTitle, rotatingSlot, slotLabel } from "../../src/domain/overall.js";
 import { shownName } from "../../src/domain/playerNames.js";
 import { reserveTeam } from "../../src/domain/swap.js";
@@ -43,6 +44,8 @@ export function publicRoutes({ db }: Deps) {
     const shown = (id: string) => names.get(id) ?? "";
     const rotatingId = rotatingSlot(game.config, formation)?.id;
 
+    // Quem acompanha pede de novo a cada poucos segundos: a cópia na borda poupa o banco.
+    c.header("cache-control", "public, max-age=0, s-maxage=4");
     return c.json({
       groupName: game.groupName,
       startsAt: game.startsAt,
@@ -65,7 +68,11 @@ export function publicRoutes({ db }: Deps) {
       reserves: game.result.reserves.map(shown),
       reserveTeams: game.result.reserves.map((id) => reserveTeam(result, id)),
       matchMinutes: game.matchMinutes,
-      matches: matches.map(({ teamA, teamB, scoreA, scoreB, finished }) => ({ teamA, teamB, scoreA, scoreB, finished })),
+      matches: matches.map(({ teamA, teamB, scoreA, scoreB, finished, goals }) => ({
+        teamA, teamB, scoreA, scoreB, finished,
+        goals: goals.map(({ team, playerId, ownGoal }) => ({ team, player: playerId && shown(playerId), ownGoal })),
+      })),
+      scorers: summarize(result.teams.length, matches).scorers.map(({ playerId, goals }) => ({ name: shown(playerId), goals })),
     });
   });
 }

@@ -6,6 +6,7 @@ import { Button, Confirm, Section, Segmented, Stepper } from "../../ui/controls"
 import { ChevronDownIcon } from "../../ui/icons";
 import styles from "./Matches.module.css";
 import { MatchScore } from "./MatchScore";
+import { Summary } from "./Summary";
 import type { MatchActions } from "./useMatches";
 
 type People = { title: string; people: { id: string; name: string }[] };
@@ -79,32 +80,12 @@ export function Matches({ teams, others, names, game, actions }: Props) {
       )}
 
       {summary.matches > 0 && (
-        <section className={styles.summary} aria-label="Resumo">
-          <h3>Resumo</h3>
-          <p>{summary.matches === 1 ? "1 partida" : `${summary.matches} partidas`}</p>
-          <ul>
-            {summary.teams.map(({ team, wins, played }) => (
-              <li key={team}>
-                <span>{teamNames[team]}</span>
-                <small>{played === 1 ? "1 jogo" : `${played} jogos`}</small>
-                <b>{wins === 1 ? "1 vitória" : `${wins} vitórias`}</b>
-              </li>
-            ))}
-          </ul>
-          {summary.scorers.length > 0 && (
-            <>
-              <h3>Artilheiros</h3>
-              <ul>
-                {summary.scorers.map(({ playerId, goals }) => (
-                  <li key={playerId}>
-                    <span>{names.get(playerId)}</span>
-                    <b>{goals === 1 ? "1 gol" : `${goals} gols`}</b>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
+        <Summary
+          matches={summary.matches}
+          standings={summary.teams}
+          names={teamNames}
+          scorers={summary.scorers.map(({ playerId, goals }) => ({ name: names.get(playerId) ?? "", goals }))}
+        />
       )}
 
       {removing && (

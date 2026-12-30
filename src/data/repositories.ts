@@ -36,7 +36,8 @@ export type PublicGame = {
   reserveTeams: (number | null)[];
   matchMinutes: number;
   /** Times são índices em `teams`. */
-  matches: Omit<Match, "id" | "goals">[];
+  matches: (Omit<Match, "id" | "goals"> & { goals: { team: number; player: string | null; ownGoal: boolean }[] })[];
+  scorers: { name: string; goals: number }[];
 };
 
 export interface SessionRepository {

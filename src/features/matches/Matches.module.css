@@ -172,6 +172,41 @@
   font-size: 14px;
 }
 
+.summary table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.summary table + h3 {
+  margin-top: 16px;
+}
+
+.summary th,
+.summary td {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  text-align: right;
+}
+
+.summary th:first-child {
+  width: auto;
+  text-align: left;
+}
+
+.summary thead th {
+  height: 28px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.summary abbr {
+  text-decoration: none;
+}
+
 .summary ul + h3 {
   margin-top: 16px;
 }

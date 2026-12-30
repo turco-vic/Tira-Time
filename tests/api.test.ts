@@ -204,7 +204,7 @@ test("jogo: cria, sorteia, troca e mostra no link público sem notas", async () 
 
   const page = await api.anonymous("GET", publicUrl);
   assert.equal(page.status, 200);
-  assert.deepEqual(Object.keys(page.body).sort(), ["field", "fixed", "groupName", "location", "matchMinutes", "matches", "reserveTeams", "reserves", "startsAt", "teams"]);
+  assert.deepEqual(Object.keys(page.body).sort(), ["field", "fixed", "groupName", "location", "matchMinutes", "matches", "reserveTeams", "reserves", "scorers", "startsAt", "teams"]);
   assert.deepEqual(Object.keys(page.body.teams[0].slots[0]).sort(), ["label", "player", "rotating", "x", "y"]);
   assert.doesNotMatch(page.text, /rating|overall|weight|email|ana@/i);
   for (const id of ids) assert.ok(!page.text.includes(id));
@@ -330,7 +330,7 @@ test("admin convidado usa o grupo, mas só o dono apaga, mesmo com gols", async 
   assert.equal((await api.db.select().from(groupMembers).where(eq(groupMembers.groupId, id))).length, 0);
 });
 
-test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra só o placar no link público", async () => {
+test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra placar e autores no link público", async () => {
   const { path, ids } = await newGroup(ana);
   const created = (await ana("POST", `${path}/games`, gameBody(ids))).body;
   assert.deepEqual([created.matchMinutes, created.matchRule, created.matches], [10, "loserLeaves", []]);
@@ -345,7 +345,8 @@ test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra
   const played = { scoreA: 4, scoreB: 1, finished: true, goals: [...goals, { team: 1, playerId: null, ownGoal: true }] };
   for (let i = 0; i < 2; i++) assert.equal((await put(first, played)).status, 204);
   assert.equal((await put(second)).status, 204);
-  const { matches } = (await ana("GET", url)).body;
+  const { matches, players } = (await ana("GET", url)).body;
+  const nameOf = (id: string) => players.find((p: { id: string }) => p.id === id).name;
   assert.deepEqual(matches, [{ id: first, ...matchBody(played) }, { id: second, ...matchBody() }]);
 
   for (const bad of [
@@ -357,9 +358,12 @@ test("partidas: cria, repete o envio sem duplicar, guarda gols em ordem e mostra
 
   const page = await api.anonymous("GET", `/public/games/${created.publicSlug}`);
   assert.deepEqual(page.body.matches, [
-    { teamA: 0, teamB: 1, scoreA: 4, scoreB: 1, finished: true },
-    { teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, finished: false },
+    { teamA: 0, teamB: 1, scoreA: 4, scoreB: 1, finished: true, goals: [
+      ...[2, 0, 1].map((i) => ({ team: 0, player: nameOf(ids[i]!), ownGoal: false })), { team: 1, player: null, ownGoal: true },
+    ] },
+    { teamA: 0, teamB: 1, scoreA: 0, scoreB: 0, finished: false, goals: [] },
   ]);
+  assert.deepEqual(page.body.scorers, [2, 0, 1].map((i) => ({ name: nameOf(ids[i]!), goals: 1 })));
   for (const id of [...ids, first, second]) assert.ok(!page.text.includes(id));
 
   assert.equal((await ana("PATCH", url, { matchMinutes: 7, matchRule: "rotation" })).body.matches.length, 2, "duração e regra não mexem no sorteio");
